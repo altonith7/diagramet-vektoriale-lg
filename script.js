@@ -37,33 +37,26 @@ let currentIDX = FORMAT_CONFIGS['PA_LN'];
 
 let canvas, ctx;
 
-// INICIALIZIMI PAS NGARKIMIT TË DOM-it
+// INICIALIZIMI PAS DOM-it
 document.addEventListener('DOMContentLoaded', function () {
     canvas = document.getElementById('vektorCanvas');
     if (canvas) {
         ctx = canvas.getContext('2d');
     }
 
-    // Inicializo dëgjuesit e shiritit interaktiv
     inicializoBannerSearch();
-
-    // Shfaq shiritin me vlera fillestare
     azhurnoTopBanner();
-
-    // Vizato diagramin fillestar
     perditesoManualisht();
 });
 
-// Inicializimi i kërkimit nga Top Banner
+// Inicializimi i dëgjuesve të kërkimit nga Shirit i Zi
 function inicializoBannerSearch() {
     const bannerInputs = document.querySelectorAll('.banner-val:not(.banner-val-static)');
     bannerInputs.forEach(input => {
-        // Kur klikohet, selekto krejt tekstin për editim të shpejtë
         input.addEventListener('focus', function () {
             this.select();
         });
 
-        // Kur shtypet Enter, ekzekuto kërkimin
         input.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -76,14 +69,13 @@ function inicializoBannerSearch() {
             }
         });
 
-        // Nëse largohet pa shtypur Enter, rikthe vlerën origjinale
         input.addEventListener('blur', function () {
             setTimeout(azhurnoTopBanner, 150);
         });
     });
 }
 
-// LOGJIKA E KËRKIMIT NGA SHIRITI I ZI (BANNER)
+// LOGJIKA E KËRKIMIT NGA SHIRITI
 function kerkoNgaBanner(fieldName, query) {
     if (!excelData || excelData.length === 0) {
         alert("Ju lutem importoni fillimisht skedarin Excel!");
@@ -99,7 +91,6 @@ function kerkoNgaBanner(fieldName, query) {
     const total = excelData.length;
     let foundIdx = -1;
 
-    // Fjalët kyçe për secilën fushë
     const fieldKeywords = {
         'njehsori': ['njehsor', 'meter', 'serial', 'pa pajisjes'],
         'distrikti': ['distrikt'],
@@ -113,7 +104,6 @@ function kerkoNgaBanner(fieldName, query) {
 
     const keywords = fieldKeywords[fieldName] || [fieldName];
 
-    // Funksion ndihmës për të marrë vlerën e rreshtit për atë fushë
     function getVal(rowObj) {
         if (fieldName === 'njehsori') {
             if (currentIDX && rowObj[originalHeaders[currentIDX.SERIAL]] !== undefined) {
@@ -131,7 +121,7 @@ function kerkoNgaBanner(fieldName, query) {
         return '';
     }
 
-    // Kërko duke filluar nga rreshti pasues (wrap-around)
+    // Kërko me wrap-around
     for (let i = 1; i <= total; i++) {
         let testIdx = (currentRowIndex + i) % total;
         let v = getVal(excelData[testIdx]).toLowerCase();
@@ -142,7 +132,6 @@ function kerkoNgaBanner(fieldName, query) {
     }
 
     if (foundIdx !== -1) {
-        // Kontrollo nëse gjendet brenda filtrit aktual
         if (!filteredIndices.includes(foundIdx)) {
             if (confirm(`U gjet rezultati për ${fieldName.toUpperCase()}: "${query}" në rreshtin ${foundIdx + 1}, por nuk përfshihet në filtrin aktual (${currentFilter.toUpperCase()}).\n\nA dëshironi të kaloni te "Të gjitha" për ta parë?`)) {
                 setFilter('all');
@@ -181,7 +170,6 @@ function azhurnoTopBanner() {
         }
     };
 
-    // Tipi mbetet gjithmonë "LG"
     setVal('b_distrikti', gjejVleren(['distrikt']));
 
     let njehVal = '-';
@@ -554,7 +542,7 @@ function perditesoManualisht() {
     diagnostikoRrjetin();
 }
 
-// VIZATIMI I DIAGRAMIT VEKTORIAL (0° NË TË DJATHTË, CCW)
+// VIZATIMI I DIAGRAMIT VEKTORIAL (ELEGANT DHE I PASTËR SI NË FOTO 2)
 function vizato() {
     if (!canvas || !ctx) return;
 
@@ -562,36 +550,27 @@ function vizato() {
 
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
-    const radius = Math.min(cx, cy) - 35; // Hapësirë për numrat e shkallëve
+    const radius = Math.min(cx, cy) - 38;
 
-    // Rrathtë koncentrikë të rrjetës
+    // Rrathët koncentrikë të lehtë si në foton 2
     ctx.save();
     ctx.strokeStyle = '#e2e8f0';
     ctx.lineWidth = 1;
 
-    [0.33, 0.66, 1.0].forEach(f => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius * f, 0, 2 * Math.PI);
-        ctx.stroke();
-    });
-
-    // Boshtet kryesore X dhe Y
     ctx.beginPath();
-    ctx.moveTo(cx - radius, cy);
-    ctx.lineTo(cx + radius, cy);
-    ctx.moveTo(cx, cy - radius);
-    ctx.lineTo(cx, cy + radius);
-    ctx.strokeStyle = '#cbd5e1';
+    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
     ctx.stroke();
 
-    // SHKALLËZIMI: 0° në të djathtë (East), rritja në anën e kundërt të akrepave të orës (CCW)
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 0.5, 0, 2 * Math.PI);
+    ctx.stroke();
+
+    // SHKALLËZIMI ELEGANT: 0° në të djathtë (East), CCW (rritje kundër akrepave)
     for (let deg = 0; deg < 360; deg += 10) {
         const rad = (deg * Math.PI) / 180;
-        const isCardinal = (deg % 90 === 0);
         const isMajor = (deg % 30 === 0);
-        const tickLen = isCardinal ? 10 : (isMajor ? 7 : 4);
+        const tickLen = isMajor ? 6 : 3;
 
-        // Vija e shkallëzimit (tick)
         const x1 = cx + (radius - tickLen) * Math.cos(rad);
         const y1 = cy - (radius - tickLen) * Math.sin(rad);
         const x2 = cx + radius * Math.cos(rad);
@@ -600,17 +579,17 @@ function vizato() {
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
-        ctx.strokeStyle = isCardinal ? '#475569' : (isMajor ? '#94a3b8' : '#cbd5e1');
-        ctx.lineWidth = isCardinal ? 1.5 : 1;
+        ctx.strokeStyle = isMajor ? '#94a3b8' : '#cbd5e1';
+        ctx.lineWidth = 1;
         ctx.stroke();
 
-        // Numrat e shkallëve (0 deri 350)
+        // Numrat me stil të pastër gri (#94a3b8)
         const labelR = radius + 14;
         const lx = cx + labelR * Math.cos(rad);
         const ly = cy - labelR * Math.sin(rad);
 
-        ctx.font = isCardinal ? 'bold 10px Inter, sans-serif' : '8px Inter, sans-serif';
-        ctx.fillStyle = isCardinal ? '#0f172a' : '#94a3b8';
+        ctx.font = "9px 'Segoe UI', -apple-system, sans-serif";
+        ctx.fillStyle = '#94a3b8';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(deg.toString(), lx, ly);
@@ -633,15 +612,15 @@ function vizato() {
     const angI2 = parseFloat(document.getElementById('ang_i2').value) || 0;
     const angI3 = parseFloat(document.getElementById('ang_i3').value) || 0;
 
-    // Këndet e tensioneve: U1 është boshti referent në 0° (e djathtë)
+    // Boshti referent U1 në 0° (në të djathtë)
     const angU1 = 0;
     const angU2 = angU1U2;
     const angU3 = angU1U3;
 
-    const rU = radius * 0.78;
-    const rI = radius * 0.62;
+    const rU = radius * 0.76;
+    const rI = radius * 0.60;
 
-    // Funksion i brendshëm për vizatimin e secilit vektor me shigjetë & tekst
+    // Vizatimi i secilit vektor me shigjetë dhe tekst
     function vizatoVektor(angleDeg, length, color, lineWidth, labelText) {
         const rad = (angleDeg * Math.PI) / 180;
         const x = cx + length * Math.cos(rad);
@@ -655,9 +634,9 @@ function vizato() {
         ctx.lineWidth = lineWidth;
         ctx.stroke();
 
-        // Koka e shigjetës
+        // Shigjeta
         const arrowAngle = Math.atan2(y - cy, x - cx);
-        const headLen = 10;
+        const headLen = 9;
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x - headLen * Math.cos(arrowAngle - Math.PI / 6), y - headLen * Math.sin(arrowAngle - Math.PI / 6));
@@ -666,12 +645,12 @@ function vizato() {
         ctx.fillStyle = color;
         ctx.fill();
 
-        // Teksti (etiketa)
+        // Etiketa (U1=..., I1=...)
         if (labelText) {
             const labelOffset = 18;
             const tx = x + labelOffset * Math.cos(rad);
             const ty = y - labelOffset * Math.sin(rad);
-            ctx.font = 'bold 11px Inter, sans-serif';
+            ctx.font = "bold 11px 'Segoe UI', -apple-system, sans-serif";
             ctx.fillStyle = color;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -680,15 +659,15 @@ function vizato() {
         ctx.restore();
     }
 
-    // Vizato Tensionet (Blu)
-    if (u1Val > 0) vizatoVektor(angU1, rU, '#2563eb', 2.5, `U1=${u1Val.toFixed(2)}V`);
-    if (u2Val > 0) vizatoVektor(angU2, rU, '#2563eb', 2.5, `U2=${u2Val.toFixed(2)}V`);
-    if (u3Val > 0) vizatoVektor(angU3, rU, '#2563eb', 2.5, `U3=${u3Val.toFixed(2)}V`);
+    // Tensionet (Blu)
+    if (u1Val > 0) vizatoVektor(angU1, rU, '#2563eb', 2.2, `U1=${u1Val.toFixed(2)}V`);
+    if (u2Val > 0) vizatoVektor(angU2, rU, '#2563eb', 2.2, `U2=${u2Val.toFixed(2)}V`);
+    if (u3Val > 0) vizatoVektor(angU3, rU, '#2563eb', 2.2, `U3=${u3Val.toFixed(2)}V`);
 
-    // Vizato Rrymat (Të Kuqe)
-    if (i1Val > 0) vizatoVektor(angI1, rI, '#dc2626', 2.5, `I1=${i1Val.toFixed(2)}A`);
-    if (i2Val > 0) vizatoVektor(angI2, rI, '#dc2626', 2.5, `I2=${i2Val.toFixed(2)}A`);
-    if (i3Val > 0) vizatoVektor(angI3, rI, '#dc2626', 2.5, `I3=${i3Val.toFixed(2)}A`);
+    // Rrymat (Të Kuqe)
+    if (i1Val > 0) vizatoVektor(angI1, rI, '#dc2626', 2.2, `I1=${i1Val.toFixed(2)}A`);
+    if (i2Val > 0) vizatoVektor(angI2, rI, '#dc2626', 2.2, `I2=${i2Val.toFixed(2)}A`);
+    if (i3Val > 0) vizatoVektor(angI3, rI, '#dc2626', 2.2, `I3=${i3Val.toFixed(2)}A`);
 }
 
 // KALKULIMI I FUQISË
@@ -731,7 +710,7 @@ function kalkuloFuqine() {
     document.getElementById('val_pf').textContent = pf.toFixed(3);
 }
 
-// DIAGNOSTIKIMI DHE SHFAQJA E ALERTEVE
+// DIAGNOSTIKIMI
 function diagnostikoRrjetin() {
     const list = document.getElementById('alertsList');
     list.innerHTML = '';
@@ -861,7 +840,6 @@ function shkarkoPDF() {
     doc.text(`Trafostacioni: ${ts}`, 120, y);
     y += 8;
 
-    // Tabela e Vlerave
     doc.setFillColor(241, 245, 249);
     doc.rect(14, y, 182, 7, 'F');
     doc.setFont('helvetica', 'bold');
@@ -902,14 +880,12 @@ function shkarkoPDF() {
     doc.text(angI3, 160, y + 5);
     y += 10;
 
-    // Vendosja e Diagramit Vektorial
     if (canvas) {
         const imgData = canvas.toDataURL('image/png');
         doc.addImage(imgData, 'PNG', 55, y, 100, 100);
         y += 106;
     }
 
-    // Diagnostikimi
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.text('REZULTATI I DIAGNOSTIKIMIT TË RRJETIT:', 14, y);
