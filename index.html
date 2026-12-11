@@ -2,154 +2,264 @@
 <html lang="sq">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Diagramet Vektoriale - Filter Edition</title>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-
     <link rel="stylesheet" href="style.css">
+    <!-- SheetJS për leximin e Excel-it -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- jsPDF për gjenerimin e PDF-it -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
 
-    <!-- SHIRITI I TE DHENAVE TE KONSUMATORIT -->
-    <div class="top-banner-wrapper" id="topBanner" style="display: none;">
+    <!-- TOP BANNER (GJITHMONË I SHFAQUR & SEARCHABLE) -->
+    <div class="top-banner-wrapper" id="topBanner">
         <div class="top-banner">
-            <div class="banner-item"><span>Distrikti</span><strong id="b_distrikti">-</strong></div>
-            <div class="banner-item"><span>Shifra Kons.</span><strong id="b_shifra">-</strong></div>
-            <div class="banner-item"><span>Konsumatori</span><strong id="b_konsumatori">-</strong></div>
-            <div class="banner-item"><span>Adresa</span><strong id="b_adresa">-</strong></div>
-            <div class="banner-item"><span>Emri i TS</span><strong id="b_ts">-</strong></div>
-            <div class="banner-item"><span>Gr. Tarifor</span><strong id="b_grupi">-</strong></div>
-            <div class="banner-item"><span>Konstanta</span><strong id="b_konstanta">-</strong></div>
+            <div class="banner-item">
+                <span class="banner-lbl">TIPI</span>
+                <input type="text" class="banner-val banner-val-static" value="LG" readonly title="Tipi i njehsorit">
+            </div>
+            <div class="banner-item">
+                <span class="banner-lbl">DISTRIKTI</span>
+                <input type="text" class="banner-val" id="b_distrikti" value="-" title="Kërko Distriktin (Shtyp Enter)" data-field="distrikti">
+            </div>
+            <div class="banner-item">
+                <span class="banner-lbl">NJEHSORI</span>
+                <input type="text" class="banner-val" id="b_njehsori" value="-" title="Kërko Njehsorin me numër (Shtyp Enter)" data-field="njehsori">
+            </div>
+            <div class="banner-item">
+                <span class="banner-lbl">SHIFRA KONS.</span>
+                <input type="text" class="banner-val" id="b_shifra" value="-" title="Kërko Shifrën (Shtyp Enter)" data-field="shifra">
+            </div>
+            <div class="banner-item">
+                <span class="banner-lbl">KONSUMATORI</span>
+                <input type="text" class="banner-val" id="b_konsumatori" value="-" title="Kërko Konsumatorin (Shtyp Enter)" data-field="konsumatori">
+            </div>
+            <div class="banner-item">
+                <span class="banner-lbl">ADRESA</span>
+                <input type="text" class="banner-val" id="b_adresa" value="-" title="Kërko Adresën (Shtyp Enter)" data-field="adresa">
+            </div>
+            <div class="banner-item">
+                <span class="banner-lbl">EMRI I TS</span>
+                <input type="text" class="banner-val" id="b_ts" value="-" title="Kërko Trafostacionin (Shtyp Enter)" data-field="ts">
+            </div>
+            <div class="banner-item">
+                <span class="banner-lbl">GR. TARIFOR</span>
+                <input type="text" class="banner-val" id="b_grupi" value="-" title="Kërko Grupin (Shtyp Enter)" data-field="grupi">
+            </div>
+            <div class="banner-item">
+                <span class="banner-lbl">KONSTANTA</span>
+                <input type="text" class="banner-val" id="b_konstanta" value="-" title="Kërko Konstantën (Shtyp Enter)" data-field="konstanta">
+            </div>
         </div>
     </div>
 
     <div class="container">
-        <div class="panel-majtas">
-            <div class="card">
-                <div class="card-header header-dark">Lexo Matjet (Excel)</div>
-                <div class="excel-box">
-                    <input type="file" id="excelFile" accept=".xlsx, .xls, .csv" class="file-input">
-                    <div class="search-box" id="searchBox">
-                        <input type="text" id="searchInput" class="search-input" placeholder="Kërko Njehsorin...">
-                        <button class="btn-search" onclick="searchMeter()">Kërko</button>
+        
+        <!-- KOLONA MAJTAS: Leximi i Excel-it dhe Vlerat Elektrike -->
+        <div class="panel">
+            
+            <div class="card card-upload">
+                <div class="card-header header-dark">LEXO MATJET (EXCEL)</div>
+                <div class="card-body">
+                    <input type="file" id="excelFile" accept=".xlsx, .xls" class="file-input">
+                    <div class="search-group">
+                        <input type="text" id="njehsoriInput" placeholder="Kërko Njehsorin..." autocomplete="off">
+                        <button class="btn btn-primary" onclick="kerkoNjehsorin()">Kërko</button>
                     </div>
-                    <div class="nav-controls" id="navControls">
-                        <button class="btn-nav" onclick="prevRow()">◄</button>
-                        <input type="range" id="rowSlider" min="0" value="0" class="slider-range" oninput="sliderChange()">
-                        <button class="btn-nav" onclick="nextRow()">►</button>
-                    </div>
-                    <div class="row-counter-wrapper" id="rowCounterWrapper">
-                        Rreshti: <input type="number" id="manualRowInput" class="manual-row-input" min="1" value="1" onchange="jumpToRow()"> / <span id="totalRows">0</span>
-                        <span class="serial-display" id="serialDisplay">Njehsori: -</span>
+                    
+                    <div class="nav-controls" id="navControls" style="display: none;">
+                        <div class="nav-buttons">
+                            <button class="nav-btn" onclick="prevRow()">◄</button>
+                            <input type="range" id="rowSlider" min="1" max="1" value="1" oninput="sliderChanged(this.value)">
+                            <button class="nav-btn" onclick="nextRow()">►</button>
+                        </div>
+                        <div class="nav-indicator">
+                            Rreshti: <input type="number" id="manualRowInput" min="1" value="1" onchange="jumpToRow(this.value)"> / <span id="totalRows">0</span>
+                        </div>
+                        <div class="nav-status-info">
+                            Njehsori: <strong id="lblNjehsori">-</strong>
+                        </div>
                     </div>
                 </div>
             </div>
 
+            <!-- TENSIONET -->
             <div class="card">
-                <div class="card-header header-blu">Tensionet</div>
-                <table>
-                    <tr><td class="text-blu">U1</td><td><div class="input-wrapper"><input type="number" id="u1_mag" value="242.70" step="0.01" onchange="vizato()"><span class="unit">V</span></div></td></tr>
-                    <tr><td class="text-blu">U2</td><td><div class="input-wrapper"><input type="number" id="u2_mag" value="242.11" step="0.01" onchange="vizato()"><span class="unit">V</span></div></td></tr>
-                    <tr><td class="text-blu">U3</td><td><div class="input-wrapper"><input type="number" id="u3_mag" value="241.96" step="0.01" onchange="vizato()"><span class="unit">V</span></div></td></tr>
-                </table>
-            </div>
-
-            <div class="card">
-                <div class="card-header header-kuqe">Rrymat</div>
-                <table>
-                    <tr><td class="text-kuqe">I1</td><td><div class="input-wrapper"><input type="number" id="i1_mag" value="6.48" step="0.01" onchange="vizato()"><span class="unit">A</span></div></td></tr>
-                    <tr><td class="text-kuqe">I2</td><td><div class="input-wrapper"><input type="number" id="i2_mag" value="6.12" step="0.01" onchange="vizato()"><span class="unit">A</span></div></td></tr>
-                    <tr><td class="text-kuqe">I3</td><td><div class="input-wrapper"><input type="number" id="i3_mag" value="6.26" step="0.01" onchange="vizato()"><span class="unit">A</span></div></td></tr>
-                </table>
-            </div>
-
-            <div class="card">
-                <div class="card-header header-gjelber">Këndet Rrymë-Tension</div>
-                <table>
-                    <tr><td class="text-gjelber">I1-U1</td><td><div class="input-wrapper"><input type="number" id="ang_i1" value="30" onchange="vizato()"><span class="unit">°</span></div></td></tr>
-                    <tr><td class="text-gjelber">I2-U1</td><td><div class="input-wrapper"><input type="number" id="ang_i2" value="270" onchange="vizato()"><span class="unit">°</span></div></td></tr>
-                    <tr><td class="text-gjelber">I3-U1</td><td><div class="input-wrapper"><input type="number" id="ang_i3" value="150" onchange="vizato()"><span class="unit">°</span></div></td></tr>
-                </table>
-            </div>
-
-            <div class="card">
-                <div class="swap-header">
-                    <span class="swap-title">Këndet e tensioneve</span>
-                    <button class="btn-swap" onclick="swapKendetTensionit()">⇌ Swap</button>
+                <div class="card-header header-blue">TENSIONET</div>
+                <div class="card-body">
+                    <div class="input-row">
+                        <label>U1</label>
+                        <input type="number" id="u1" value="230.00" step="0.1">
+                        <span class="unit">V</span>
+                    </div>
+                    <div class="input-row">
+                        <label>U2</label>
+                        <input type="number" id="u2" value="230.00" step="0.1">
+                        <span class="unit">V</span>
+                    </div>
+                    <div class="input-row">
+                        <label>U3</label>
+                        <input type="number" id="u3" value="230.00" step="0.1">
+                        <span class="unit">V</span>
+                    </div>
                 </div>
-                <table>
-                    <tr><td class="text-blu">U1-U2</td><td><div class="input-wrapper"><input type="number" id="ang_u2" value="240" onchange="vizato()"><span class="unit">°</span></div></td></tr>
-                    <tr><td class="text-blu">U1-U3</td><td><div class="input-wrapper"><input type="number" id="ang_u3" value="120" onchange="vizato()"><span class="unit">°</span></div></td></tr>
-                </table>
             </div>
 
-            <button class="btn-vizato" onclick="vizato()">Përditëso Grafikun</button>
+            <!-- RRYMAT -->
+            <div class="card">
+                <div class="card-header header-red">RRYMAT</div>
+                <div class="card-body">
+                    <div class="input-row">
+                        <label>I1</label>
+                        <input type="number" id="i1" value="5.00" step="0.01">
+                        <span class="unit">A</span>
+                    </div>
+                    <div class="input-row">
+                        <label>I2</label>
+                        <input type="number" id="i2" value="5.00" step="0.01">
+                        <span class="unit">A</span>
+                    </div>
+                    <div class="input-row">
+                        <label>I3</label>
+                        <input type="number" id="i3" value="5.00" step="0.01">
+                        <span class="unit">A</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KËNDET RRYMË-TENSION -->
+            <div class="card">
+                <div class="card-header header-green">KËNDET RRYMË-TENSION</div>
+                <div class="card-body">
+                    <div class="input-row">
+                        <label>I1-U1</label>
+                        <input type="number" id="ang_i1" value="358.0" step="0.1">
+                        <span class="unit">°</span>
+                    </div>
+                    <div class="input-row">
+                        <label>I2-U1</label>
+                        <input type="number" id="ang_i2" value="119.0" step="0.1">
+                        <span class="unit">°</span>
+                    </div>
+                    <div class="input-row">
+                        <label>I3-U1</label>
+                        <input type="number" id="ang_i3" value="237.0" step="0.1">
+                        <span class="unit">°</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KËNDET E TENSIONEVE -->
+            <div class="card">
+                <div class="card-header header-light">
+                    <span>KËNDET E TENSIONEVE</span>
+                    <button class="btn btn-sm" onclick="ndrroRrotullimin()">⇄ Swap</button>
+                </div>
+                <div class="card-body">
+                    <div class="input-row">
+                        <label>U1-U2</label>
+                        <input type="number" id="ang_u1_u2" value="120.0" step="0.1">
+                        <span class="unit">°</span>
+                    </div>
+                    <div class="input-row">
+                        <label>U1-U3</label>
+                        <input type="number" id="ang_u1_u3" value="240.0" step="0.1">
+                        <span class="unit">°</span>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn btn-block btn-primary" onclick="perditesoManualisht()">Përditëso Grafikun</button>
         </div>
 
-        <div class="panel-qendra">
-            <canvas id="vektorCanvas"></canvas>
+        <!-- KOLONA NE MES: Diagrami Vektorial -->
+        <div class="panel canvas-panel">
+            <div class="canvas-container">
+                <canvas id="vektorCanvas" width="550" height="550"></canvas>
+            </div>
         </div>
 
-        <div class="panel-analiza">
+        <!-- KOLONA DJATHAS: Filtri, Fuqia dhe Diagnostikimi -->
+        <div class="panel">
+            
+            <!-- FILTRI DHE STATISTIKAT -->
+            <div class="card filter-card">
+                <div class="card-header header-orange">🔍 FILTRO RASTET</div>
+                <div class="card-body">
+                    <div class="stats-row">
+                        <div class="stat-badge stat-all" onclick="setFilter('all')">
+                            <span class="stat-num" id="cnt_all">0</span>
+                            <span class="stat-lbl">TOTALI</span>
+                        </div>
+                        <div class="stat-badge stat-err" onclick="setFilter('error')">
+                            <span class="stat-num" id="cnt_err">0</span>
+                            <span class="stat-lbl">🔴 ERRORS</span>
+                        </div>
+                        <div class="stat-badge stat-warn" onclick="setFilter('warning')">
+                            <span class="stat-num" id="cnt_warn">0</span>
+                            <span class="stat-lbl">🟡 WARNINGS</span>
+                        </div>
+                        <div class="stat-badge stat-ok" onclick="setFilter('ok')">
+                            <span class="stat-num" id="cnt_ok">0</span>
+                            <span class="stat-lbl">🟢 OK</span>
+                        </div>
+                    </div>
 
-            <div class="card filter-panel" id="filterPanel" style="display:none;">
-                <div class="card-header header-orange">🔍 Filtro Rastet</div>
-                <div class="filter-stats">
-                    <div class="stat-item stat-total">
-                        <span class="stat-num" id="statTotal">0</span>
-                        <span class="stat-label">Totali</span>
+                    <div class="filter-actions">
+                        <button class="f-btn f-all active" onclick="setFilter('all')">Të gjitha</button>
+                        <button class="f-btn f-err" onclick="setFilter('error')">🔴 Errors</button>
+                        <button class="f-btn f-warn" onclick="setFilter('warning')">🟡 Warnings</button>
+                        <button class="f-btn f-ok" onclick="setFilter('ok')">🟢 OK</button>
                     </div>
-                    <div class="stat-item stat-err">
-                        <span class="stat-num" id="statErr">0</span>
-                        <span class="stat-label">🔴 Errors</span>
+
+                    <div class="current-filter-desc">
+                        Duke shfaqur: <strong id="currentFilterLbl">Të gjitha rastet</strong>
                     </div>
-                    <div class="stat-item stat-warn">
-                        <span class="stat-num" id="statWarn">0</span>
-                        <span class="stat-label">🟡 Warnings</span>
-                    </div>
-                    <div class="stat-item stat-ok">
-                        <span class="stat-num" id="statOk">0</span>
-                        <span class="stat-label">🟢 OK</span>
-                    </div>
-                </div>
-                <div class="filter-buttons">
-                    <button class="btn-filter active" data-filter="all" onclick="applyFilter('all')">Të gjitha</button>
-                    <button class="btn-filter btn-filter-err" data-filter="error" onclick="applyFilter('error')">🔴 Errors</button>
-                    <button class="btn-filter btn-filter-warn" data-filter="warning" onclick="applyFilter('warning')">🟡 Warnings</button>
-                    <button class="btn-filter btn-filter-ok" data-filter="ok" onclick="applyFilter('ok')">🟢 OK</button>
-                </div>
-                <div class="filter-info" id="filterInfo">
-                    Duke shfaqur: <strong>Të gjitha rastet</strong>
-                </div>
-                <div class="comment-box" id="commentBox" style="display:none;">
-                    <span class="comment-label">💬 Koment:</span>
-                    <span class="comment-text" id="commentText">-</span>
                 </div>
             </div>
 
+            <!-- FUQIA -->
             <div class="card">
-                <div class="card-header header-dark">POWER (Fuqia Totale 3-Fazore)</div>
-                <div class="power-grid">
-                    <div class="power-item"><span>Active Power (P)</span><strong id="val_P">0.00 kW</strong></div>
-                    <div class="power-item"><span>Reactive Power (Q)</span><strong id="val_Q">0.00 kvar</strong></div>
-                    <div class="power-item"><span>Apparent Power (S)</span><strong id="val_S">0.00 kVA</strong></div>
-                    <div class="power-item"><span>cosφ</span><strong id="val_PF">0.000</strong></div>
+                <div class="card-header header-dark">POWER (FUQIA TOTALE 3-FAZORE)</div>
+                <div class="card-body power-grid">
+                    <div class="power-item">
+                        <div class="power-title">ACTIVE POWER (P)</div>
+                        <div class="power-val" id="val_p">0.00 kW</div>
+                    </div>
+                    <div class="power-item">
+                        <div class="power-title">REACTIVE POWER (Q)</div>
+                        <div class="power-val" id="val_q">0.00 kvar</div>
+                    </div>
+                    <div class="power-item">
+                        <div class="power-title">APPARENT POWER (S)</div>
+                        <div class="power-val" id="val_s">0.00 kVA</div>
+                    </div>
+                    <div class="power-item">
+                        <div class="power-title">COSΦ</div>
+                        <div class="power-val" id="val_pf">1.000</div>
+                    </div>
                 </div>
             </div>
 
-            <div class="card" style="flex-grow: 1; display: flex; flex-direction: column;">
-                <div class="card-header header-dark">Diagnostikimi Rrjetit</div>
-                <div class="analiza-box" id="analizaRaport"></div>
+            <!-- DIAGNOSTIKIMI -->
+            <div class="card">
+                <div class="card-header header-dark">DIAGNOSTIKIMI RRJETIT</div>
+                <div class="card-body alerts-container" id="alertsList">
+                    <div class="alert-box alert-ok">
+                        <span class="icon">✓</span>
+                        <div class="alert-content">
+                            <strong>SISTEMI GATI</strong>
+                            <p>Importoni skedarin Excel për analizim automatik.</p>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <div class="btn-group">
-                <button class="btn-pdf" onclick="eksportoPDF()">📄 PDF (Njehsori Aktual)</button>
-                <button class="btn-pdf btn-pdf-excel" onclick="eksportoExcel()">📊 Excel (Raport)</button>
+            <!-- EKSPORTI -->
+            <div class="export-actions">
+                <button class="btn btn-blue" onclick="shkarkoPDF()">📄 PDF (Njehsori Aktual)</button>
+                <button class="btn btn-green" onclick="eksportoExcelRaport()">📊 Excel (Raport)</button>
             </div>
         </div>
 
