@@ -1,4 +1,3 @@
-// Konfigurimet e kolonave për dy formatet
 const FORMAT_CONFIGS = {
     'ME_LN': {
         SERIAL: 1, STATION: 2, TIME: 3,
@@ -27,7 +26,12 @@ let rowStatuses = [];
 let rowComments = [];
 let rowDiagnostics = [];
 let filteredIndices = [];
-let currentFilter = 'all';
+
+// Filtrat aktivë
+let currentStatusFilter = 'all';
+let selectedGrupi = 'ALL';
+let selectedKonstanta = 'ALL';
+
 let commentColIdx = -1;
 let currentRowData = {};
 let pdfDiagnostics = [];
@@ -37,7 +41,7 @@ let currentIDX = FORMAT_CONFIGS['PA_LN'];
 
 let canvas, ctx;
 
-// INICIALIZIMI PAS DOM-it
+// INICIALIZIMI PAS NGARKIMIT TË DOM-it
 document.addEventListener('DOMContentLoaded', function () {
     canvas = document.getElementById('vektorCanvas');
     if (canvas) {
@@ -49,9 +53,9 @@ document.addEventListener('DOMContentLoaded', function () {
     perditesoManualisht();
 });
 
-// Inicializimi i dëgjuesve të kërkimit nga Shirit i Zi
+// Inicializimi i fushave të kërkimit te Shirit i Zi
 function inicializoBannerSearch() {
-    const bannerInputs = document.querySelectorAll('.banner-val:not(.banner-val-static)');
+    const bannerInputs = document.querySelectorAll('.banner-input');
     bannerInputs.forEach(input => {
         input.addEventListener('focus', function () {
             this.select();
@@ -75,7 +79,103 @@ function inicializoBannerSearch() {
     });
 }
 
-// LOGJIKA E KËRKIMIT NGA SHIRITI
+// MBUSHJA E MENYVE TË FILTRAVE PËR GRUPIN DHE KONSTANTËN NGA EXCEL
+function populloDropdowns() {
+    const grupiSelect = document.getElementById('b_grupi_select');
+    const konstantaSelect = document.getElementById('b_konstanta_select');
+
+    const grupeSet = new Set();
+    const konstanteSet = new Set();
+
+    excelData.forEach(row => {
+        const gVal = getRowValue(row, ['grupi', 'tarifor']);
+        if (gVal && gVal !== '-') grupeSet.add(String(gVal).trim());
+
+        const kVal = getRowValue(row, ['konstant']);
+        if (kVal && kVal !== '-') konstanteSet.add(String(kVal).trim());
+    });
+
+    // Popullo Grupin
+    grupiSelect.innerHTML = '<option value="ALL">- Të gjitha -</option>';
+    Array.from(grupeSet).sort().forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = g;
+        grupiSelect.appendChild(opt);
+    });
+
+    // Popullo Konstantën
+    konstantaSelect.innerHTML = '<option value="ALL">- Të gjitha -</option>';
+    Array.from(konstanteSet).sort((a,b) => (parseFloat(a)||0) - (parseFloat(b)||0)).forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = k;
+        konstantaSelect.appendChild(opt);
+    });
+}
+
+// FUNKSIONI QË THIRRET KUR NDRYSHON DROPDOWN-I I GRUPIT OSE KONSTANTËS
+function filtriBannerNdryshoi() {
+    selectedGrupi = document.getElementById('b_grupi_select').value;
+    selectedKonstanta = document.getElementById('b_konstanta_select').value;
+
+    aplikoFiltratKryesore();
+
+    if (filteredIndices.length > 0) {
+        loadRow(filteredIndices[0]);
+    } else {
+        alert("Nuk ka asnjë njehsor me këto kritere filtrimi!");
+        document.getElementById('b_grupi_select').value = 'ALL';
+        document.getElementById('b_konstanta_select').value = 'ALL';
+        selectedGrupi = 'ALL';
+        selectedKonstanta = 'ALL';
+        aplikoFiltratKryesore();
+        loadRow(filteredIndices[0] || 0);
+    }
+}
+
+// LOGJIKA QENDRORE E FILTRIMIT (STATUS + GRUP + KONSTANTË)
+function aplikoFiltratKryesore() {
+    filteredIndices = [];
+
+    excelData.forEach((row, idx) => {
+        // Filtri i Statusit (All, Error, Warning, OK)
+        const matchesStatus = (currentStatusFilter === 'all' || rowStatuses[idx] === currentStatusFilter);
+
+        // Filtri i Grupit
+        const rGrupi = String(getRowValue(row, ['grupi', 'tarifor']) || '').trim();
+        const matchesGrupi = (selectedGrupi === 'ALL' || rGrupi === selectedGrupi);
+
+        // Filtri i Konstantës
+        const rKonst = String(getRowValue(row, ['konstant']) || '').trim();
+        const matchesKonst = (selectedKonstanta === 'ALL' || rKonst === selectedKonstanta);
+
+        if (matchesStatus && matchesGrupi && matchesKonst) {
+            filteredIndices.push(idx);
+        }
+    });
+
+    const slider = document.getElementById('rowSlider');
+    slider.max = Math.max(1, filteredIndices.length);
+    document.getElementById('totalRows').textContent = filteredIndices.length;
+}
+
+// NDIHMËS PËR MARRJEN E VLERËS NGA NJË RRESHT
+function getRowValue(rowObj, keywords) {
+    if (!rowObj) return '-';
+    for (let key in rowObj) {
+        let k = key.toLowerCase();
+        for (let kw of keywords) {
+            if (k.includes(kw)) {
+                let v = rowObj[key];
+                return (v !== undefined && v !== null && String(v).trim() !== '') ? v : '-';
+            }
+        }
+    }
+    return '-';
+}
+
+// LOGJIKA E KËRKIMIT ME SHKRIM NGA SHIRITI
 function kerkoNgaBanner(fieldName, query) {
     if (!excelData || excelData.length === 0) {
         alert("Ju lutem importoni fillimisht skedarin Excel!");
@@ -97,9 +197,7 @@ function kerkoNgaBanner(fieldName, query) {
         'shifra': ['shifra'],
         'konsumatori': ['konsumator', 'emri'],
         'adresa': ['adresa', 'lokacioni'],
-        'ts': ['emri i ts', 'ts', 'trafostacion'],
-        'grupi': ['grupi', 'tarifor'],
-        'konstanta': ['konstant']
+        'ts': ['emri i ts', 'ts', 'trafostacion']
     };
 
     const keywords = fieldKeywords[fieldName] || [fieldName];
@@ -110,18 +208,9 @@ function kerkoNgaBanner(fieldName, query) {
                 return String(rowObj[originalHeaders[currentIDX.SERIAL]]);
             }
         }
-        for (let key in rowObj) {
-            let k = key.toLowerCase();
-            for (let kw of keywords) {
-                if (k.includes(kw)) {
-                    return String(rowObj[key] ?? '');
-                }
-            }
-        }
-        return '';
+        return String(getRowValue(rowObj, keywords));
     }
 
-    // Kërko me wrap-around
     for (let i = 1; i <= total; i++) {
         let testIdx = (currentRowIndex + i) % total;
         let v = getVal(excelData[testIdx]).toLowerCase();
@@ -133,7 +222,11 @@ function kerkoNgaBanner(fieldName, query) {
 
     if (foundIdx !== -1) {
         if (!filteredIndices.includes(foundIdx)) {
-            if (confirm(`U gjet rezultati për ${fieldName.toUpperCase()}: "${query}" në rreshtin ${foundIdx + 1}, por nuk përfshihet në filtrin aktual (${currentFilter.toUpperCase()}).\n\nA dëshironi të kaloni te "Të gjitha" për ta parë?`)) {
+            if (confirm(`U gjet njehsori në rreshtin ${foundIdx + 1}, por nuk përfshihet në filtrat aktivë.\n\nA dëshironi të hiqni filtrat për ta shfaqur?`)) {
+                document.getElementById('b_grupi_select').value = 'ALL';
+                document.getElementById('b_konstanta_select').value = 'ALL';
+                selectedGrupi = 'ALL';
+                selectedKonstanta = 'ALL';
                 setFilter('all');
                 currentRowIndex = foundIdx;
                 loadRow(currentRowIndex);
@@ -145,24 +238,13 @@ function kerkoNgaBanner(fieldName, query) {
             loadRow(currentRowIndex);
         }
     } else {
-        alert(`Nuk u gjet asnjë rezultat për ${fieldName.toUpperCase()}: "${query}"`);
+        alert(`Nuk u gjet asnjë rezultat për: "${query}"`);
         azhurnoTopBanner();
     }
 }
 
-// PËRDITËSIMI I SHIRITIT TË ZI (TOP BANNER)
+// PËRDITËSIMI I SHIRITIT TË ZI DHE HAPËSIRËS SË RE MBI DIAGRAM
 function azhurnoTopBanner() {
-    const gjejVleren = (fjaleKyce) => {
-        if (!currentRowData || Object.keys(currentRowData).length === 0) return '-';
-        for (let key in currentRowData) {
-            let k = key.toLowerCase();
-            for (let fjale of fjaleKyce) {
-                if (k.includes(fjale)) return currentRowData[key] ?? '-';
-            }
-        }
-        return '-';
-    };
-
     const setVal = (id, val) => {
         const el = document.getElementById(id);
         if (el && document.activeElement !== el) {
@@ -170,22 +252,33 @@ function azhurnoTopBanner() {
         }
     };
 
-    setVal('b_distrikti', gjejVleren(['distrikt']));
+    setVal('b_distrikti', getRowValue(currentRowData, ['distrikt']));
 
     let njehVal = '-';
     if (currentIDX && currentRowData && currentRowData[originalHeaders[currentIDX.SERIAL]] !== undefined) {
         njehVal = currentRowData[originalHeaders[currentIDX.SERIAL]];
     } else {
-        njehVal = gjejVleren(['njehsor', 'meter', 'serial', 'pa pajisjes']);
+        njehVal = getRowValue(currentRowData, ['njehsor', 'meter', 'serial', 'pa pajisjes']);
     }
     setVal('b_njehsori', njehVal);
 
-    setVal('b_shifra', gjejVleren(['shifra']));
-    setVal('b_konsumatori', gjejVleren(['konsumator', 'emri']));
-    setVal('b_adresa', gjejVleren(['adresa', 'lokacioni']));
-    setVal('b_ts', gjejVleren(['emri i ts', 'ts', 'trafostacion']));
-    setVal('b_grupi', gjejVleren(['grupi', 'tarifor']));
-    setVal('b_konstanta', gjejVleren(['konstant']));
+    // Vendos numrin e njehsorit edhe mbi diagramin rrethor
+    const badgeEl = document.getElementById('badgeMeterNumber');
+    if (badgeEl) badgeEl.textContent = njehVal;
+
+    setVal('b_shifra', getRowValue(currentRowData, ['shifra']));
+    setVal('b_konsumatori', getRowValue(currentRowData, ['konsumator', 'emri']));
+    setVal('b_adresa', getRowValue(currentRowData, ['adresa', 'lokacioni']));
+    setVal('b_ts', getRowValue(currentRowData, ['emri i ts', 'ts', 'trafostacion']));
+
+    // Sinkronizo dropdowns nëse nuk po filtrohet manualisht
+    if (selectedGrupi === 'ALL') {
+        const gRowVal = String(getRowValue(currentRowData, ['grupi', 'tarifor']) || '-');
+        const gSel = document.getElementById('b_grupi_select');
+        if (gSel && gSel.querySelector(`option[value="${gRowVal}"]`)) {
+            // e lëmë 'ALL' ose shfaqim vlerën
+        }
+    }
 }
 
 // DETEKTIMI I FORMATIT TË EXCEL-IT
@@ -242,10 +335,16 @@ if (excelFileInput) {
             komentoKolonen();
             klasifikoTeGjitha();
 
-            document.getElementById('navControls').style.display = 'block';
-            document.getElementById('rowSlider').max = excelData.length;
+            // Mbush dropdown-at e grupit dhe konstantës
+            populloDropdowns();
 
-            setFilter('all');
+            document.getElementById('navControls').style.display = 'block';
+
+            currentStatusFilter = 'all';
+            selectedGrupi = 'ALL';
+            selectedKonstanta = 'ALL';
+            aplikoFiltratKryesore();
+
             loadRow(0);
         };
         reader.readAsArrayBuffer(file);
@@ -283,7 +382,7 @@ function klasifikoTeGjitha() {
     document.getElementById('cnt_ok').textContent = counts.ok;
 }
 
-// LOGJIKA E SAKTË E DIAGNOSTIKIMIT
+// DIAGNOSTIKIMI I NJË RRESHTI
 function klasifikoDetajuar(row) {
     const getVal = (idx) => Math.abs(parseFloat(row[originalHeaders[idx]]) || 0);
 
@@ -381,9 +480,9 @@ function klasifikoDetajuar(row) {
     return { status, messages };
 }
 
-// FILTRIMI DHE NAVIGIMI
+// FILTRIMI SIPAS STATUSIT (OK / WARNING / ERROR)
 function setFilter(filterType) {
-    currentFilter = filterType;
+    currentStatusFilter = filterType;
 
     document.querySelectorAll('.f-btn').forEach(btn => btn.classList.remove('active'));
     const btn = document.querySelector(`.f-${filterType === 'all' ? 'all' : filterType === 'error' ? 'err' : filterType === 'warning' ? 'warn' : 'ok'}`);
@@ -397,44 +496,35 @@ function setFilter(filterType) {
     };
     document.getElementById('currentFilterLbl').textContent = descMap[filterType];
 
-    filteredIndices = [];
-    excelData.forEach((_, idx) => {
-        if (filterType === 'all' || rowStatuses[idx] === filterType) {
-            filteredIndices.push(idx);
-        }
-    });
+    aplikoFiltratKryesore();
 
     if (filteredIndices.length === 0) {
-        alert("Nuk ka asnjë rresht për këtë filtër!");
+        alert("Nuk ka asnjë njehsor për këtë filtër!");
         setFilter('all');
         return;
     }
 
-    const slider = document.getElementById('rowSlider');
-    slider.max = filteredIndices.length;
-    slider.value = 1;
-
     let targetIdx = filteredIndices[0];
     if (filteredIndices.includes(currentRowIndex)) {
         targetIdx = currentRowIndex;
-        slider.value = filteredIndices.indexOf(currentRowIndex) + 1;
     }
     loadRow(targetIdx);
 }
 
+// NAVIGIMI
 function prevRow() {
-    let currFilteredPos = filteredIndices.indexOf(currentRowIndex);
-    if (currFilteredPos > 0) {
-        currFilteredPos--;
-        loadRow(filteredIndices[currFilteredPos]);
+    let currPos = filteredIndices.indexOf(currentRowIndex);
+    if (currPos > 0) {
+        currPos--;
+        loadRow(filteredIndices[currPos]);
     }
 }
 
 function nextRow() {
-    let currFilteredPos = filteredIndices.indexOf(currentRowIndex);
-    if (currFilteredPos < filteredIndices.length - 1) {
-        currFilteredPos++;
-        loadRow(filteredIndices[currFilteredPos]);
+    let currPos = filteredIndices.indexOf(currentRowIndex);
+    if (currPos < filteredIndices.length - 1) {
+        currPos++;
+        loadRow(filteredIndices[currPos]);
     }
 }
 
@@ -450,11 +540,11 @@ function jumpToRow(val) {
     if (pos >= 0 && pos < filteredIndices.length) {
         loadRow(filteredIndices[pos]);
     } else {
-        alert(`Numri i rreshtit duhet të jetë mes 1 dhe ${filteredIndices.length}`);
+        alert(`Numri duhet të jetë mes 1 dhe ${filteredIndices.length}`);
     }
 }
 
-// NGARKIMI I TË DHËNAVE NË FORMULAR
+// NGARKIMI I TË DHËNAVE TË RRESHTIT NË UI
 function loadRow(index) {
     if (index < 0 || index >= excelData.length) return;
     currentRowIndex = index;
@@ -542,7 +632,7 @@ function perditesoManualisht() {
     diagnostikoRrjetin();
 }
 
-// VIZATIMI I DIAGRAMIT VEKTORIAL (ELEGANT DHE I PASTËR SI NË FOTO 2)
+// VIZATIMI I DIAGRAMIT VEKTORIAL (0° NË TË DJATHTË, KRAHU KUNDËRT CCW, FONTI DHE STILI I PASTËR SI NË FOTO 2)
 function vizato() {
     if (!canvas || !ctx) return;
 
@@ -552,7 +642,7 @@ function vizato() {
     const cy = canvas.height / 2;
     const radius = Math.min(cx, cy) - 38;
 
-    // Rrathët koncentrikë të lehtë si në foton 2
+    // Rrathët koncentrikë të lehtë e të pastër
     ctx.save();
     ctx.strokeStyle = '#e2e8f0';
     ctx.lineWidth = 1;
@@ -565,7 +655,7 @@ function vizato() {
     ctx.arc(cx, cy, radius * 0.5, 0, 2 * Math.PI);
     ctx.stroke();
 
-    // SHKALLËZIMI ELEGANT: 0° në të djathtë (East), CCW (rritje kundër akrepave)
+    // SHKALLËZIMI: 0° në të djathtë, CCW
     for (let deg = 0; deg < 360; deg += 10) {
         const rad = (deg * Math.PI) / 180;
         const isMajor = (deg % 30 === 0);
@@ -583,7 +673,7 @@ function vizato() {
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        // Numrat me stil të pastër gri (#94a3b8)
+        // Numrat me font të hollë e të pastër gri (#94a3b8)
         const labelR = radius + 14;
         const lx = cx + labelR * Math.cos(rad);
         const ly = cy - labelR * Math.sin(rad);
@@ -612,7 +702,6 @@ function vizato() {
     const angI2 = parseFloat(document.getElementById('ang_i2').value) || 0;
     const angI3 = parseFloat(document.getElementById('ang_i3').value) || 0;
 
-    // Boshti referent U1 në 0° (në të djathtë)
     const angU1 = 0;
     const angU2 = angU1U2;
     const angU3 = angU1U3;
@@ -620,7 +709,6 @@ function vizato() {
     const rU = radius * 0.76;
     const rI = radius * 0.60;
 
-    // Vizatimi i secilit vektor me shigjetë dhe tekst
     function vizatoVektor(angleDeg, length, color, lineWidth, labelText) {
         const rad = (angleDeg * Math.PI) / 180;
         const x = cx + length * Math.cos(rad);
@@ -634,7 +722,7 @@ function vizato() {
         ctx.lineWidth = lineWidth;
         ctx.stroke();
 
-        // Shigjeta
+        // Koka e shigjetës
         const arrowAngle = Math.atan2(y - cy, x - cx);
         const headLen = 9;
         ctx.beginPath();
@@ -645,7 +733,7 @@ function vizato() {
         ctx.fillStyle = color;
         ctx.fill();
 
-        // Etiketa (U1=..., I1=...)
+        // Etiketa e tekstit
         if (labelText) {
             const labelOffset = 18;
             const tx = x + labelOffset * Math.cos(rad);
