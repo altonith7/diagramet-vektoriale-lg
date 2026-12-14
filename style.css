@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RESET & FONT INTER (STILI ORIGJINAL DHE I PASTËR)
+   RESET & FONT INTER
    ========================================================================== */
 *, *::before, *::after, input, select, button, textarea {
     box-sizing: border-box;
@@ -18,28 +18,27 @@ body {
 }
 
 /* ==========================================================================
-   TOP META BANNER
+   TOP META BANNER (EKZAKT SI NË SCREENSHOT)
    ========================================================================== */
 .top-meta-banner {
-    background-color: #0f172a;
+    background-color: #0b1329;
     color: #ffffff;
     display: flex;
-    flex-wrap: nowrap;
     align-items: stretch;
-    border-bottom: 2px solid #334155;
-    padding: 0 8px;
+    border-bottom: 2px solid #1e293b;
+    padding: 0 10px;
     min-height: 52px;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
 }
 
 .banner-field {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 6px 10px;
-    border-right: 1px solid #334155;
+    padding: 6px 12px;
+    border-right: 1px solid #1e293b;
     flex: 1;
-    min-width: 105px;
+    min-width: 0;
 }
 
 .banner-field:last-child {
@@ -47,15 +46,7 @@ body {
 }
 
 .banner-field-mini {
-    flex: 0 0 65px;
-    min-width: 65px;
-    text-align: center;
-    align-items: center;
-}
-
-.banner-field-select {
-    flex: 1.15;
-    min-width: 125px;
+    flex: 0 0 60px;
 }
 
 .banner-label {
@@ -65,12 +56,12 @@ body {
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 2px;
-    display: block;
+    white-space: nowrap;
 }
 
 .banner-value {
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 700;
     color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
@@ -80,10 +71,9 @@ body {
 .banner-value.highlight-val {
     font-size: 14px;
     font-weight: 800;
-    color: #38bdf8;
+    color: #ffffff;
 }
 
-/* INPUTET TRANSPARENTE TE BANNERIT */
 .banner-input {
     background: transparent !important;
     border: none !important;
@@ -91,31 +81,21 @@ body {
     color: #ffffff !important;
     font-size: 12px;
     font-weight: 600;
-    padding: 2px 0;
+    padding: 0;
     width: 100%;
-    border-bottom: 1px dashed transparent !important;
-    transition: all 0.2s ease;
-}
-
-.banner-input:hover {
-    border-bottom: 1px dashed #64748b !important;
-}
-
-.banner-input:focus {
-    border-bottom: 1px solid #38bdf8 !important;
-    background: rgba(255, 255, 255, 0.05) !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .banner-input-bold {
     font-weight: 800;
-    color: #38bdf8 !important;
-    text-align: center;
+    color: #ffffff !important;
 }
 
-/* NAVIGIMI I NJEHSORIT NË BANNER */
 .banner-meter-nav {
-    flex: 1.35;
-    min-width: 155px;
+    flex: 1.25;
+    min-width: 145px;
 }
 
 .meter-search-wrap {
@@ -128,44 +108,44 @@ body {
     background: #1e293b !important;
     color: #94a3b8 !important;
     border: 1px solid #334155 !important;
-    border-radius: 4px;
-    width: 24px;
-    height: 22px;
+    border-radius: 3px;
+    width: 18px;
+    height: 18px;
     padding: 0;
-    font-size: 11px;
+    font-size: 9px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.15s ease;
+    line-height: 1;
+    flex-shrink: 0;
 }
 
 .banner-nav-btn:hover {
     background: #0284c7 !important;
     color: #ffffff !important;
-    border-color: #0284c7 !important;
 }
 
-/* SELECT DROPDOWNS NË BANNER */
+.banner-field-select {
+    flex: 1.1;
+    min-width: 115px;
+}
+
 .banner-select {
     background: #1e293b !important;
     color: #ffffff !important;
-    border: 1px solid #475569 !important;
+    border: 1px solid #334155 !important;
     border-radius: 4px;
     font-size: 11px;
     font-weight: 600;
-    padding: 3px 6px;
+    padding: 2px 4px;
     outline: none;
     cursor: pointer;
     width: 100%;
 }
 
-.banner-select:focus {
-    border-color: #38bdf8 !important;
-}
-
 /* ==========================================================================
-   LAYOUT KRYESOR
+   LAYOUT KRYESOR (3 KOLONA)
    ========================================================================== */
 .main-container {
     display: grid;
@@ -186,52 +166,39 @@ body {
 
 .center-panel {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
     background: #ffffff;
     border-radius: 8px;
     border: 1px solid #e2e8f0;
     box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    padding: 8px;
+    overflow: hidden;
     position: relative;
 }
 
-/* BADGE MBI DIAGRAM */
-.canvas-meter-badge {
-    position: absolute;
-    top: 14px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
-    border-radius: 20px;
-    padding: 5px 18px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
-    z-index: 5;
-}
-
-.cmb-title {
-    font-size: 11px;
+.chart-header-meter {
+    font-size: 12px;
     font-weight: 700;
     color: #64748b;
     letter-spacing: 0.5px;
+    margin-top: 4px;
+    margin-bottom: 2px;
 }
 
-.cmb-value {
-    font-size: 15px;
-    font-weight: 800;
+.chart-header-meter span {
     color: #0284c7;
+    font-weight: 800;
+    font-size: 15px;
+    margin-left: 6px;
 }
 
 .canvas-wrapper {
+    flex: 1;
     width: 100%;
-    height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    position: relative;
 }
 
 canvas {
@@ -241,7 +208,7 @@ canvas {
 }
 
 /* ==========================================================================
-   CARDS & FORMULARI
+   CARDS & FORM ELEMENTS
    ========================================================================== */
 .card {
     background: #ffffff;
@@ -345,7 +312,7 @@ canvas {
 }
 
 /* ==========================================================================
-   INPUT GRIDS PER VLERA ELEKTRIKE
+   INPUT GRIDS
    ========================================================================== */
 .input-grid {
     display: grid;
@@ -413,7 +380,7 @@ canvas {
 .btn-update:hover { background: #1d4ed8; }
 
 /* ==========================================================================
-   FILTRAT STATISTIKORE
+   FILTRAT
    ========================================================================== */
 .filter-card {
     border-top: 4px solid #ea580c;
