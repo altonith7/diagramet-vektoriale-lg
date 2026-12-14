@@ -1,7 +1,8 @@
 /**
  * DIAGRAMET VEKTORIALE - LANDIS+GYR
- * Versioni me boshte x=0, y=0 të theksuara, vija të holla çdo 20°,
- * dhe highlight me prapavijë të tejdukshme për vlerat e tensioneve dhe rrymave.
+ * - Boshte të theksuara në x=0, y=0 (#94a3b8, 1.3px)
+ * - Vija shumë të holla çdo 20° (rgba(148,163,184,0.25), 0.6px)
+ * - Highlight badge me prapavijë të tejdukshme për vlerat e tensioneve dhe rrymave
  */
 
 // 1. STRUKTURA DHE KONFIGURIMI I FORMATIT EXCEL
@@ -33,66 +34,74 @@ let currentStatusFilter = 'all'; // 'all', 'error', 'warning', 'ok'
 let selectedGrupi = 'ALL';
 let selectedKonstanta = 'ALL';
 
-// REFERENCAT E DOM
-const canvas = document.getElementById('vectorCanvas');
-const ctx = canvas.getContext('2d');
+// ELEMENTET DOM
+let canvas, ctx;
+let topDistrikti, topNjehsori, topShifra, topKonsumatori, topAdresa, topEmriTS, topGrTarifor, topKonstanta;
+let btnPrevMeter, btnNextMeter, badgeMeterNumber;
+let valU1, valU2, valU3, valI1, valI2, valI3;
+let angI1, angI2, angI3, angU2, angU3;
+let rowSlider, currentRowSpan, totalRowsSpan, activeMeterDisplay;
+let cntTotal, cntErrors, cntWarnings, cntOK, filterStatusInfo;
+let valP, valQ, valS, valCosPhi, diagList;
 
-const topDistrikti = document.getElementById('topDistrikti');
-const topNjehsori = document.getElementById('topNjehsori');
-const topShifra = document.getElementById('topShifra');
-const topKonsumatori = document.getElementById('topKonsumatori');
-const topAdresa = document.getElementById('topAdresa');
-const topEmriTS = document.getElementById('topEmriTS');
-const topGrTarifor = document.getElementById('topGrTarifor');
-const topKonstanta = document.getElementById('topKonstanta');
-
-const btnPrevMeter = document.getElementById('btnPrevMeter');
-const btnNextMeter = document.getElementById('btnNextMeter');
-const badgeMeterNumber = document.getElementById('badgeMeterNumber');
-
-const valU1 = document.getElementById('valU1');
-const valU2 = document.getElementById('valU2');
-const valU3 = document.getElementById('valU3');
-const valI1 = document.getElementById('valI1');
-const valI2 = document.getElementById('valI2');
-const valI3 = document.getElementById('valI3');
-
-const angI1 = document.getElementById('angI1');
-const angI2 = document.getElementById('angI2');
-const angI3 = document.getElementById('angI3');
-const angU2 = document.getElementById('angU2');
-const angU3 = document.getElementById('angU3');
-
-const rowSlider = document.getElementById('rowSlider');
-const currentRowSpan = document.getElementById('currentRow');
-const totalRowsSpan = document.getElementById('totalRows');
-const activeMeterDisplay = document.getElementById('activeMeterDisplay');
-
-const cntTotal = document.getElementById('cntTotal');
-const cntErrors = document.getElementById('cntErrors');
-const cntWarnings = document.getElementById('cntWarnings');
-const cntOK = document.getElementById('cntOK');
-const filterStatusInfo = document.getElementById('filterStatusInfo');
-
-const valP = document.getElementById('valP');
-const valQ = document.getElementById('valQ');
-const valS = document.getElementById('valS');
-const valCosPhi = document.getElementById('valCosPhi');
-const diagList = document.getElementById('diagList');
-
-// INITIALIZATION
+// INICIALIZIMI I SIGURT KUR DOM ESHTE GATI
 window.addEventListener('DOMContentLoaded', () => {
-    initCanvasResolution();
-    drawDiagram();
+    initDOMElements();
     setupEventListeners();
+    drawDiagram(); // Vizatohet menjëherë sapo hapet faqja
 });
 
-function initCanvasResolution() {
+function initDOMElements() {
+    canvas = document.getElementById('vectorCanvas');
+    ctx = canvas.getContext('2d');
     canvas.width = 600;
     canvas.height = 600;
+
+    topDistrikti = document.getElementById('topDistrikti');
+    topNjehsori = document.getElementById('topNjehsori');
+    topShifra = document.getElementById('topShifra');
+    topKonsumatori = document.getElementById('topKonsumatori');
+    topAdresa = document.getElementById('topAdresa');
+    topEmriTS = document.getElementById('topEmriTS');
+    topGrTarifor = document.getElementById('topGrTarifor');
+    topKonstanta = document.getElementById('topKonstanta');
+
+    btnPrevMeter = document.getElementById('btnPrevMeter');
+    btnNextMeter = document.getElementById('btnNextMeter');
+    badgeMeterNumber = document.getElementById('badgeMeterNumber');
+
+    valU1 = document.getElementById('valU1');
+    valU2 = document.getElementById('valU2');
+    valU3 = document.getElementById('valU3');
+    valI1 = document.getElementById('valI1');
+    valI2 = document.getElementById('valI2');
+    valI3 = document.getElementById('valI3');
+
+    angI1 = document.getElementById('angI1');
+    angI2 = document.getElementById('angI2');
+    angI3 = document.getElementById('angI3');
+    angU2 = document.getElementById('angU2');
+    angU3 = document.getElementById('angU3');
+
+    rowSlider = document.getElementById('rowSlider');
+    currentRowSpan = document.getElementById('currentRow');
+    totalRowsSpan = document.getElementById('totalRows');
+    activeMeterDisplay = document.getElementById('activeMeterDisplay');
+
+    cntTotal = document.getElementById('cntTotal');
+    cntErrors = document.getElementById('cntErrors');
+    cntWarnings = document.getElementById('cntWarnings');
+    cntOK = document.getElementById('cntOK');
+    filterStatusInfo = document.getElementById('filterStatusInfo');
+
+    valP = document.getElementById('valP');
+    valQ = document.getElementById('valQ');
+    valS = document.getElementById('valS');
+    valCosPhi = document.getElementById('valCosPhi');
+    diagList = document.getElementById('diagList');
 }
 
-// 2. NGARKIMI DHE LEXIMI I SKEDARIT EXCEL
+// 2. EVENT LISTENERS
 function setupEventListeners() {
     document.getElementById('excelFile').addEventListener('change', handleFileUpload);
     document.getElementById('btnSearch').addEventListener('click', performSearch);
@@ -167,6 +176,7 @@ function setupEventListeners() {
     document.getElementById('btnExportExcel').addEventListener('click', exportExcelReport);
 }
 
+// 3. NGARKIMI DHE LEXIMI I EXCEL
 function handleFileUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -298,24 +308,21 @@ function parseAngle(val, defaultVal) {
     return isNaN(p) ? defaultVal : p;
 }
 
-// 3. FILTRIMI DHE NAVIGIMI
+// 4. FILTRIMI DHE NAVIGIMI
 function aplikoFiltratKryesore() {
     filteredIndices = [];
 
     for (let i = 0; i < parsedRows.length; i++) {
         const item = parsedRows[i];
 
-        // 1. Status Filter
         if (currentStatusFilter !== 'all' && item.status !== currentStatusFilter) {
             continue;
         }
 
-        // 2. Gr. Tarifor Filter
         if (selectedGrupi !== 'ALL' && item.grTarifor !== selectedGrupi) {
             continue;
         }
 
-        // 3. Konstanta Filter
         if (selectedKonstanta !== 'ALL' && item.konstanta !== selectedKonstanta) {
             continue;
         }
@@ -439,10 +446,10 @@ function resetFieldsToEmpty() {
     valQ.textContent = '0.00 kvar';
     valS.textContent = '0.00 kVA';
     valCosPhi.textContent = '1.000';
-    clearCanvas();
+    drawDiagram();
 }
 
-// 4. KËRKIMI I PERSONALIZUAR
+// 5. KËRKIMI I PERSONALIZUAR
 function performSearch() {
     const query = document.getElementById('searchMeter').value.trim();
     if (!query) return;
@@ -492,7 +499,7 @@ function searchByField(field, query) {
     }
 }
 
-// 5. DIAGNOSTIKIMI DHE LLOGARITJA E FUQISË
+// 6. DIAGNOSTIKIMI DHE FUQIA
 function performDiagnostics(u1, u2, u3, i1, i2, i3, angI1_U1, angI2_U1, angI3_U1, angU2, angU3, rawI2, rawI3, isFormat1) {
     const items = [];
     let worst = 'ok';
@@ -503,7 +510,7 @@ function performDiagnostics(u1, u2, u3, i1, i2, i3, angI1_U1, angI2_U1, angI3_U1
         else if (status === 'warning' && worst !== 'error') worst = 'warning';
     }
 
-    // 1. Asimetria e Tensionit (Dallimi Absolut)
+    // 1. Asimetria e Tensionit
     const maxU = Math.max(u1, u2, u3);
     const minU = Math.min(u1, u2, u3);
     const diffU = maxU - minU;
@@ -538,7 +545,7 @@ function performDiagnostics(u1, u2, u3, i1, i2, i3, angI1_U1, angI2_U1, angI3_U1
         }
     }
 
-    // 4. Analiza e Fazave: CT Reversed, Rrymë e Ulët, dhe cos phi
+    // 4. CT Reversed dhe CosPhi
     const phases = [
         { name: 'L1', I: i1, U: u1, phi: angI1_U1 },
         { name: 'L2', I: i2, U: u2, phi: isFormat1 ? ((angI2_U1 - angU2 + 360) % 360) : rawI2 },
@@ -632,41 +639,38 @@ function renderPowers(powers) {
     valCosPhi.textContent = powers.cosPhi.toFixed(3);
 }
 
-// 6. VIZATIMI I DIAGRAMIT VEKTORIAL (CANVAS)
-function clearCanvas() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-}
-
+// 7. VIZATIMI I DIAGRAMIT VEKTORIAL (CANVAS)
 function drawDiagram() {
-    clearCanvas();
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
-    const radius = 230;
+    const radius = 225;
 
-    // 1. Vizato shkallën rrethore (boshtet kryesore dhe rrjetin)
+    // 1. Vizato shkallën rrethore
     drawClockFace(ctx, cx, cy, radius);
 
-    // Lexo vlerat nga UI
-    const u1 = Math.abs(parseFloat(valU1.value) || 0);
-    const u2 = Math.abs(parseFloat(valU2.value) || 0);
-    const u3 = Math.abs(parseFloat(valU3.value) || 0);
+    // Lexo vlerat nga fushat
+    const u1 = Math.abs(parseFloat(valU1?.value) || 0);
+    const u2 = Math.abs(parseFloat(valU2?.value) || 0);
+    const u3 = Math.abs(parseFloat(valU3?.value) || 0);
 
-    const i1 = Math.abs(parseFloat(valI1.value) || 0);
-    const i2 = Math.abs(parseFloat(valI2.value) || 0);
-    const i3 = Math.abs(parseFloat(valI3.value) || 0);
+    const i1 = Math.abs(parseFloat(valI1?.value) || 0);
+    const i2 = Math.abs(parseFloat(valI2?.value) || 0);
+    const i3 = Math.abs(parseFloat(valI3?.value) || 0);
 
-    const aI1 = parseFloat(angI1.value) || 0;
-    const aI2 = parseFloat(angI2.value) || 0;
-    const aI3 = parseFloat(angI3.value) || 0;
+    const aI1 = parseFloat(angI1?.value) || 0;
+    const aI2 = parseFloat(angI2?.value) || 0;
+    const aI3 = parseFloat(angI3?.value) || 0;
 
-    const aU2 = parseFloat(angU2.value) || 120;
-    const aU3 = parseFloat(angU3.value) || 240;
+    const aU2 = parseFloat(angU2?.value) || 120;
+    const aU3 = parseFloat(angU3?.value) || 240;
 
     // Shkallëzimi i vektorëve
-    const lenU = radius * 0.82; // Tensionet
+    const lenU = radius * 0.82;
     const maxI = Math.max(i1, i2, i3, 0.001);
-    const minLenI = radius * 0.30;
+    const minLenI = radius * 0.32;
     const maxLenI = radius * 0.65;
 
     function getLenI(val) {
@@ -675,16 +679,16 @@ function drawDiagram() {
     }
 
     // 2. Vizato Tensionet (Kaltër #2563eb)
-    drawVector(ctx, cx, cy, lenU, 0, '#2563eb', `U1=${u1.toFixed(2)}V`, true);
-    drawVector(ctx, cx, cy, lenU, aU2, '#2563eb', `U2=${u2.toFixed(2)}V`, true);
-    drawVector(ctx, cx, cy, lenU, aU3, '#2563eb', `U3=${u3.toFixed(2)}V`, true);
+    if (u1 > 0) drawVector(ctx, cx, cy, lenU, 0, '#2563eb', `U1=${u1.toFixed(2)}V`, true);
+    if (u2 > 0) drawVector(ctx, cx, cy, lenU, aU2, '#2563eb', `U2=${u2.toFixed(2)}V`, true);
+    if (u3 > 0) drawVector(ctx, cx, cy, lenU, aU3, '#2563eb', `U3=${u3.toFixed(2)}V`, true);
 
     // 3. Vizato Rrymat (Kuq #dc2626)
     if (i1 > 0) drawVector(ctx, cx, cy, getLenI(i1), aI1, '#dc2626', `I1=${i1.toFixed(2)}A`, false);
     if (i2 > 0) drawVector(ctx, cx, cy, getLenI(i2), aI2, '#dc2626', `I2=${i2.toFixed(2)}A`, false);
     if (i3 > 0) drawVector(ctx, cx, cy, getLenI(i3), aI3, '#dc2626', `I3=${i3.toFixed(2)}A`, false);
 
-    // Pika e qendrës
+    // Pika qendrore
     ctx.beginPath();
     ctx.arc(cx, cy, 3.5, 0, 2 * Math.PI);
     ctx.fillStyle = '#0f172a';
@@ -693,19 +697,18 @@ function drawDiagram() {
 
 /**
  * SHKALLA RRETHORE:
- * - 0° në anën e djathtë (East, boshti horizontal standard).
- * - Rritja në drejtim të kundërt të akrepave të orës (CCW).
+ * - 0° djathtas, rritja CCW.
  * - Boshte pak më të theksuara në x=0 dhe y=0.
- * - Vija shumë të holla, lehtë të dukshme çdo 20°.
+ * - Vija shumë të holla çdo 20° që vërehen fare pak.
  */
 function drawClockFace(ctx, cx, cy, radius) {
     ctx.save();
 
-    // 1. VIJA TE HOLLA ÇDO 20° (Radial Grid Lines)
+    // 1. VIJA SHUMË TË HOLLA ÇDO 20° (Radial lines)
     ctx.lineWidth = 0.6;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)'; // Shumë e hollë, vërehet lehtë
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)'; // Shumë e lehtë dhe delikate
     for (let deg = 0; deg < 360; deg += 20) {
-        if (deg % 90 === 0) continue; // Boshtet kryesore vizatohen veçmas
+        if (deg % 90 === 0) continue; // Boshtet 90° vizatohen veçmas
         const rad = (deg * Math.PI) / 180;
         const x = cx + radius * Math.cos(rad);
         const y = cy - radius * Math.sin(rad);
@@ -715,33 +718,28 @@ function drawClockFace(ctx, cx, cy, radius) {
         ctx.stroke();
     }
 
-    // 2. RRETHET NDËRMJETËSE (Concentric Guide Rings)
-    // Rrethi i brendshëm
+    // 2. RRETHET E BRENDSHME (Concentric guide rings)
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.5)';
     ctx.beginPath();
-    ctx.arc(cx, cy, radius * 0.40, 0, 2 * Math.PI);
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
-    ctx.lineWidth = 0.75;
+    ctx.arc(cx, cy, radius * 0.45, 0, 2 * Math.PI);
     ctx.stroke();
 
-    // Rrethi i mesëm
     ctx.beginPath();
-    ctx.arc(cx, cy, radius * 0.70, 0, 2 * Math.PI);
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
-    ctx.lineWidth = 0.75;
+    ctx.arc(cx, cy, radius * 0.75, 0, 2 * Math.PI);
     ctx.stroke();
 
-    // 3. BOSHTET KRYESORE x=0 dhe y=0 (MË TË THEKSUARA)
-    // Horizontal (0° - 180°, y=0) dhe Vertikal (90° - 270°, x=0)
+    // 3. BOSHTET KRYESORE x=0 DHE y=0 (MË TË THEKSUARA)
     ctx.lineWidth = 1.3;
-    ctx.strokeStyle = '#94a3b8'; // Slate grey i theksuar, elegant pa qenë tepër i zi
+    ctx.strokeStyle = '#94a3b8'; // Slate grey i theksuar bukur pa qenë tepër i zi
 
-    // Boshti Horizontal (y = 0)
+    // Boshti Horizontal (0° - 180°, y = 0)
     ctx.beginPath();
     ctx.moveTo(cx - radius, cy);
     ctx.lineTo(cx + radius, cy);
     ctx.stroke();
 
-    // Boshti Vertikal (x = 0)
+    // Boshti Vertikal (90° - 270°, x = 0)
     ctx.beginPath();
     ctx.moveTo(cx, cy - radius);
     ctx.lineTo(cx, cy + radius);
@@ -750,11 +748,11 @@ function drawClockFace(ctx, cx, cy, radius) {
     // 4. RRETHI I JASHTËM KRYESOR
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-    ctx.strokeStyle = '#94a3b8';
     ctx.lineWidth = 1.3;
+    ctx.strokeStyle = '#94a3b8';
     ctx.stroke();
 
-    // 5. SHKALLËZIMI DHE NUMRAT E GRADËVE
+    // 5. SHKALLËZIMI ME TICKS DHE NUMRAT E GRADËVE ÇDO 10°
     ctx.fillStyle = '#64748b';
     ctx.font = '10px "Inter", sans-serif';
     ctx.textAlign = 'center';
@@ -769,7 +767,6 @@ function drawClockFace(ctx, cx, cy, radius) {
         const isMajor = (deg % 30 === 0);
         const tickLen = isAxis ? 8 : (isMajor ? 6 : 4);
 
-        // Vija e vogël e shkallëzimit (tick)
         const x1 = cx + (radius - tickLen) * cos;
         const y1 = cy - (radius - tickLen) * sin;
         const x2 = cx + radius * cos;
@@ -778,11 +775,11 @@ function drawClockFace(ctx, cx, cy, radius) {
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
-        ctx.strokeStyle = isAxis ? '#64748b' : '#94a3b8';
+        ctx.strokeStyle = isAxis ? '#475569' : '#94a3b8';
         ctx.lineWidth = isAxis ? 1.4 : 0.8;
         ctx.stroke();
 
-        // Numrat e shkallëve jashtë rrethit
+        // Numrat jashtë rrethit
         const labelRadius = radius + 15;
         const lx = cx + labelRadius * cos;
         const ly = cy - labelRadius * sin;
@@ -793,12 +790,11 @@ function drawClockFace(ctx, cx, cy, radius) {
 }
 
 /**
- * VIZATIMI I VEKTORIT ME HIGHLIGHT BADGE TË TEJDUKSHME
+ * VIZATIMI I VEKTORIT
  */
 function drawVector(ctx, cx, cy, length, angleDeg, color, label, isVoltage) {
     if (length <= 0) return;
 
-    // CCW: rad = angle * PI / 180; y llogaritet me -sin sepse canvas rritet poshtë
     const rad = (angleDeg * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
@@ -808,18 +804,18 @@ function drawVector(ctx, cx, cy, length, angleDeg, color, label, isVoltage) {
 
     ctx.save();
 
-    // 1. Vija kryesore e vektorit
+    // Vija e vektorit
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(endX, endY);
     ctx.strokeStyle = color;
-    ctx.lineWidth = isVoltage ? 2.2 : 2.0;
+    ctx.lineWidth = isVoltage ? 2.3 : 2.0;
     ctx.stroke();
 
-    // 2. Shigjeta në fund
+    // Shigjeta në majë
     const headLen = 10;
     const arrowAngle = Math.PI / 7;
-    const baseAngle = Math.atan2(-sin, cos); // këndi i drejtimit në canvas
+    const baseAngle = Math.atan2(-sin, cos);
 
     ctx.beginPath();
     ctx.moveTo(endX, endY);
@@ -835,20 +831,21 @@ function drawVector(ctx, cx, cy, length, angleDeg, color, label, isVoltage) {
     ctx.fillStyle = color;
     ctx.fill();
 
-    // 3. Pozicioni i Tekstit dhe Highlight Badge
-    const labelOffset = isVoltage ? 18 : 15;
+    // Pozicioni i Tekstit
+    const labelOffset = isVoltage ? 20 : 16;
     const lx = endX + labelOffset * cos;
     const ly = endY - labelOffset * sin;
 
-    drawVectorLabelBadge(ctx, label, lx, ly, color, isVoltage);
+    // Vizato vlerën me highlight badge të lehtë
+    drawHighlightBadge(ctx, label, lx, ly, color, isVoltage);
 
     ctx.restore();
 }
 
 /**
- * BADGE HIGHLIGHT ME NGJYRE TË LEHTË TË TEJDUKSHME
+ * HIGHLIGHT BADGE ME NGJYRE TË LEHTË TË TEJDUKSHME
  */
-function drawVectorLabelBadge(ctx, text, x, y, color, isVoltage) {
+function drawHighlightBadge(ctx, text, x, y, color, isVoltage) {
     ctx.save();
     ctx.font = 'bold 11px "Inter", sans-serif';
     const metrics = ctx.measureText(text);
@@ -857,36 +854,38 @@ function drawVectorLabelBadge(ctx, text, x, y, color, isVoltage) {
     const w = metrics.width + padX * 2;
     const h = 18;
 
-    // Kufizo brenda skajeve të canvas
     let rx = x - w / 2;
     let ry = y - h / 2;
+
+    // Mbaj brenda canvasit
     rx = Math.max(4, Math.min(canvas.width - w - 4, rx));
     ry = Math.max(4, Math.min(canvas.height - h - 4, ry));
 
-    // Ngjyra e lehtë e tejdukshme (e kaltër e lehtë për U, e kuqe e lehtë për I)
-    ctx.fillStyle = isVoltage ? 'rgba(239, 246, 255, 0.92)' : 'rgba(254, 242, 242, 0.92)';
+    const r = 4; // Rrezja e qosheve
 
-    // Hije e butë për dallim maksimal mbi vija
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.08)';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 1;
-
+    // Prapavijë me qoshe të lakuara
     ctx.beginPath();
-    if (ctx.roundRect) {
-        ctx.roundRect(rx, ry, w, h, 4);
-    } else {
-        ctx.rect(rx, ry, w, h);
-    }
+    ctx.moveTo(rx + r, ry);
+    ctx.lineTo(rx + w - r, ry);
+    ctx.quadraticCurveTo(rx + w, ry, rx + w, ry + r);
+    ctx.lineTo(rx + w, ry + h - r);
+    ctx.quadraticCurveTo(rx + w, ry + h, rx + w - r, ry + h);
+    ctx.lineTo(rx + r, ry + h);
+    ctx.quadraticCurveTo(rx, ry + h, rx, ry + h - r);
+    ctx.lineTo(rx, ry + r);
+    ctx.quadraticCurveTo(rx, ry, rx + r, ry);
+    ctx.closePath();
+
+    // Ngjyrë e lehtë e tejdukshme si backgroundi
+    ctx.fillStyle = isVoltage ? 'rgba(239, 246, 255, 0.90)' : 'rgba(254, 242, 242, 0.90)';
     ctx.fill();
 
-    // Bordurë shumë e lehtë në ngjyrën përkatëse
-    ctx.shadowColor = 'transparent';
+    // Kornizë e hollë delikate
     ctx.strokeStyle = isVoltage ? 'rgba(37, 99, 235, 0.35)' : 'rgba(220, 38, 38, 0.35)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Teksti i theksuar
+    // Teksti
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -895,7 +894,7 @@ function drawVectorLabelBadge(ctx, text, x, y, color, isVoltage) {
     ctx.restore();
 }
 
-// 7. EKSPORTIMI PDF DHE EXCEL
+// 8. EKSPORTET PDF DHE EXCEL
 function exportPDF() {
     if (!window.jspdf) {
         alert('Libraria jsPDF nuk u gjet!');
@@ -909,7 +908,6 @@ function exportPDF() {
     const konsumatori = topKonsumatori.value || '-';
     const trafo = topEmriTS.value || '-';
 
-    // Titulli
     doc.setFontSize(16);
     doc.setTextColor(15, 23, 42);
     doc.text('RAPORT DIAGNOSTIKIMI - VEKTORËT ELEKTRIKË', 14, 18);
@@ -920,11 +918,9 @@ function exportPDF() {
     doc.text(`Konsumatori: ${konsumatori} | TS: ${trafo}`, 14, 30);
     doc.text(`Data e gjenerimit: ${new Date().toLocaleString('sq-AL')}`, 14, 35);
 
-    // Vendosja e Canvas Diagramit në PDF
     const imgData = canvas.toDataURL('image/png');
     doc.addImage(imgData, 'PNG', 35, 42, 140, 140);
 
-    // Vlerat Elektrike
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
     doc.text('VLERAT E MATURA:', 14, 190);
@@ -935,7 +931,6 @@ function exportPDF() {
     doc.text(`Këndet (ndaj U1): I1-U1=${angI1.value}°, I2-U1=${angI2.value}°, I3-U1=${angI3.value}°`, 14, 210);
     doc.text(`Këndet e Tensionit: U1-U2=${angU2.value}°, U1-U3=${angU3.value}°`, 14, 216);
 
-    // Fuqia
     doc.setFontSize(11);
     doc.text('FUQIA TOTALE:', 110, 190);
     doc.setFontSize(9);
@@ -944,15 +939,14 @@ function exportPDF() {
     doc.text(`Navide (S): ${valS.textContent}`, 110, 210);
     doc.text(`Faktori CosΦ: ${valCosPhi.textContent}`, 110, 216);
 
-    // Diagnostikimi
     doc.setFontSize(11);
     doc.text('DIAGNOSTIKIMI DHE STATUSI:', 14, 228);
 
     let y = 236;
     const diagItems = diagList.querySelectorAll('.diag-item');
     diagItems.forEach(el => {
-        const strong = el.querySelector('strong')?.textContent || '';
-        const span = el.querySelector('span')?.textContent || '';
+        const strong = el.querySelector('strong') ? el.querySelector('strong').textContent : '';
+        const span = el.querySelector('span') ? el.querySelector('span').textContent : '';
         doc.setFontSize(9);
         doc.setTextColor(30, 41, 59);
         doc.text(`• ${strong}: ${span}`, 14, y);
@@ -1010,4 +1004,3 @@ function exportExcelReport() {
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Raport_LandisGyr');
     XLSX.writeFile(workbook, `Raport_Diagnostikimi_LG_${new Date().toISOString().slice(0,10)}.xlsx`);
 }
-```
