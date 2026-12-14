@@ -9,14 +9,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <!-- SheetJS per Excel -->
+    <!-- SheetJS per leximin dhe shkrimin e Excel -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <!-- jsPDF per PDF -->
+    <!-- jsPDF per eksportimin e raportit PDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
 
-    <!-- TOP BANNER (ORIGJINAL DHE I PASTËR) -->
+    <!-- TOP META BANNER -->
     <header class="top-meta-banner">
         <div class="banner-field banner-field-mini">
             <span class="banner-label">TIPI</span>
@@ -25,48 +25,48 @@
 
         <div class="banner-field">
             <span class="banner-label">DISTRIKTI</span>
-            <input type="text" id="topDistrikti" class="banner-input" value="-" placeholder="Distrikti..." title="Shtyp Enter për të kërkuar">
+            <input type="text" id="topDistrikti" class="banner-input" value="-" placeholder="Distrikti...">
         </div>
 
         <div class="banner-field banner-meter-nav">
             <span class="banner-label">NJEHSORI</span>
             <div class="meter-search-wrap">
                 <button type="button" id="btnPrevMeter" class="banner-nav-btn" title="Njehsori paraprak">◄</button>
-                <input type="text" id="topNjehsori" class="banner-input banner-input-bold" value="-" placeholder="Njehsori..." title="Shkruaj njehsorin dhe shtyp Enter">
+                <input type="text" id="topNjehsori" class="banner-input banner-input-bold" value="-" placeholder="Njehsori...">
                 <button type="button" id="btnNextMeter" class="banner-nav-btn" title="Njehsori pasues">►</button>
             </div>
         </div>
 
         <div class="banner-field">
             <span class="banner-label">SHIFRA KONS.</span>
-            <input type="text" id="topShifra" class="banner-input" value="-" placeholder="Shifra..." title="Shtyp Enter për të kërkuar">
+            <input type="text" id="topShifra" class="banner-input" value="-" placeholder="Shifra...">
         </div>
 
         <div class="banner-field">
             <span class="banner-label">KONSUMATORI</span>
-            <input type="text" id="topKonsumatori" class="banner-input" value="-" placeholder="Konsumatori..." title="Shtyp Enter për të kërkuar">
+            <input type="text" id="topKonsumatori" class="banner-input" value="-" placeholder="Konsumatori...">
         </div>
 
         <div class="banner-field">
             <span class="banner-label">ADRESA</span>
-            <input type="text" id="topAdresa" class="banner-input" value="-" placeholder="Adresa..." title="Shtyp Enter për të kërkuar">
+            <input type="text" id="topAdresa" class="banner-input" value="-" placeholder="Adresa...">
         </div>
 
         <div class="banner-field">
             <span class="banner-label">EMRI I TS</span>
-            <input type="text" id="topEmriTS" class="banner-input" value="-" placeholder="Trafo..." title="Shtyp Enter për të kërkuar">
+            <input type="text" id="topEmriTS" class="banner-input" value="-" placeholder="Trafo...">
         </div>
 
         <div class="banner-field banner-field-select">
             <span class="banner-label">GR. TARIFOR</span>
-            <select id="topGrTarifor" class="banner-select" title="Filtro sipas Grupit Tarifor">
+            <select id="topGrTarifor" class="banner-select">
                 <option value="ALL">- Të gjitha -</option>
             </select>
         </div>
 
         <div class="banner-field banner-field-select">
             <span class="banner-label">KONSTANTA</span>
-            <select id="topKonstanta" class="banner-select" title="Filtro sipas Konstantes">
+            <select id="topKonstanta" class="banner-select">
                 <option value="ALL">- Të gjitha -</option>
             </select>
         </div>
@@ -183,7 +183,7 @@
                 NJEHSORI AKTUAL: <span id="badgeMeterNumber">-</span>
             </div>
             <div class="canvas-wrapper">
-                <canvas id="vectorCanvas" width="600" height="600"></canvas>
+                <canvas id="vectorCanvas" width="580" height="580"></canvas>
             </div>
         </main>
 
