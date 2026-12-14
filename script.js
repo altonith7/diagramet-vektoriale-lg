@@ -1,8 +1,8 @@
 /**
  * DIAGRAMET VEKTORIALE - LANDIS+GYR
- * - Boshte të theksuara në x=0, y=0 (#94a3b8, 1.3px)
- * - Vija shumë të holla çdo 20° (rgba(148,163,184,0.25), 0.6px)
- * - Highlight badge me prapavijë të tejdukshme për vlerat e tensioneve dhe rrymave
+ * - Boshte x=0, y=0 pak më të theksuara (#94a3b8, 1.3px)
+ * - Vija shumë të holla çdo 20° (rgba(148,163,184,0.22), 0.5px)
+ * - Highlight me ngjyrë të lehtë të tejdukshme te vlerat e tensioneve dhe rrymave
  */
 
 // 1. STRUKTURA DHE KONFIGURIMI I FORMATIT EXCEL
@@ -30,7 +30,7 @@ let rawExcelData = [];
 let parsedRows = [];
 let filteredIndices = [];
 let currentFilterPointer = 0;
-let currentStatusFilter = 'all'; // 'all', 'error', 'warning', 'ok'
+let currentStatusFilter = 'all';
 let selectedGrupi = 'ALL';
 let selectedKonstanta = 'ALL';
 
@@ -44,14 +44,8 @@ let rowSlider, currentRowSpan, totalRowsSpan, activeMeterDisplay;
 let cntTotal, cntErrors, cntWarnings, cntOK, filterStatusInfo;
 let valP, valQ, valS, valCosPhi, diagList;
 
-// INICIALIZIMI I SIGURT KUR DOM ESHTE GATI
-window.addEventListener('DOMContentLoaded', () => {
-    initDOMElements();
-    setupEventListeners();
-    drawDiagram(); // Vizatohet menjëherë sapo hapet faqja
-});
-
-function initDOMElements() {
+// INICIALIZIMI I MENJËHERSHËM DHE I SIGURT
+function initApp() {
     canvas = document.getElementById('vectorCanvas');
     ctx = canvas.getContext('2d');
     canvas.width = 600;
@@ -99,6 +93,16 @@ function initDOMElements() {
     valS = document.getElementById('valS');
     valCosPhi = document.getElementById('valCosPhi');
     diagList = document.getElementById('diagList');
+
+    setupEventListeners();
+    calculateAndDiagnose();
+    drawDiagram();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initApp);
+} else {
+    initApp();
 }
 
 // 2. EVENT LISTENERS
@@ -176,7 +180,7 @@ function setupEventListeners() {
     document.getElementById('btnExportExcel').addEventListener('click', exportExcelReport);
 }
 
-// 3. NGARKIMI DHE LEXIMI I EXCEL
+// 3. NGARKIMI DHE LEXIMI I SKEDARIT EXCEL
 function handleFileUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -499,7 +503,7 @@ function searchByField(field, query) {
     }
 }
 
-// 6. DIAGNOSTIKIMI DHE FUQIA
+// 6. DIAGNOSTIKIMI DHE LLOGARITJA E FUQISË
 function performDiagnostics(u1, u2, u3, i1, i2, i3, angI1_U1, angI2_U1, angI3_U1, angU2, angU3, rawI2, rawI3, isFormat1) {
     const items = [];
     let worst = 'ok';
@@ -545,7 +549,7 @@ function performDiagnostics(u1, u2, u3, i1, i2, i3, angI1_U1, angI2_U1, angI3_U1
         }
     }
 
-    // 4. CT Reversed dhe CosPhi
+    // 4. Analiza e Fazave
     const phases = [
         { name: 'L1', I: i1, U: u1, phi: angI1_U1 },
         { name: 'L2', I: i2, U: u2, phi: isFormat1 ? ((angI2_U1 - angU2 + 360) % 360) : rawI2 },
@@ -667,7 +671,6 @@ function drawDiagram() {
     const aU2 = parseFloat(angU2?.value) || 120;
     const aU3 = parseFloat(angU3?.value) || 240;
 
-    // Shkallëzimi i vektorëve
     const lenU = radius * 0.82;
     const maxI = Math.max(i1, i2, i3, 0.001);
     const minLenI = radius * 0.32;
@@ -698,17 +701,17 @@ function drawDiagram() {
 /**
  * SHKALLA RRETHORE:
  * - 0° djathtas, rritja CCW.
- * - Boshte pak më të theksuara në x=0 dhe y=0.
- * - Vija shumë të holla çdo 20° që vërehen fare pak.
+ * - Boshte pak më të theksuara në x=0 dhe y=0 (#94a3b8, 1.3px).
+ * - Vija shumë të holla çdo 20° (0.5px, lehtë të dukshme).
  */
 function drawClockFace(ctx, cx, cy, radius) {
     ctx.save();
 
-    // 1. VIJA SHUMË TË HOLLA ÇDO 20° (Radial lines)
-    ctx.lineWidth = 0.6;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)'; // Shumë e lehtë dhe delikate
+    // 1. VIJA SHUMË TË HOLLA ÇDO 20°
+    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
     for (let deg = 0; deg < 360; deg += 20) {
-        if (deg % 90 === 0) continue; // Boshtet 90° vizatohen veçmas
+        if (deg % 90 === 0) continue;
         const rad = (deg * Math.PI) / 180;
         const x = cx + radius * Math.cos(rad);
         const y = cy - radius * Math.sin(rad);
@@ -718,9 +721,9 @@ function drawClockFace(ctx, cx, cy, radius) {
         ctx.stroke();
     }
 
-    // 2. RRETHET E BRENDSHME (Concentric guide rings)
+    // 2. RRETHET E BRENDSHME GUIDING
     ctx.lineWidth = 0.8;
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.5)';
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.75)';
     ctx.beginPath();
     ctx.arc(cx, cy, radius * 0.45, 0, 2 * Math.PI);
     ctx.stroke();
@@ -731,7 +734,7 @@ function drawClockFace(ctx, cx, cy, radius) {
 
     // 3. BOSHTET KRYESORE x=0 DHE y=0 (MË TË THEKSUARA)
     ctx.lineWidth = 1.3;
-    ctx.strokeStyle = '#94a3b8'; // Slate grey i theksuar bukur pa qenë tepër i zi
+    ctx.strokeStyle = '#94a3b8';
 
     // Boshti Horizontal (0° - 180°, y = 0)
     ctx.beginPath();
@@ -748,13 +751,13 @@ function drawClockFace(ctx, cx, cy, radius) {
     // 4. RRETHI I JASHTËM KRYESOR
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-    ctx.lineWidth = 1.3;
-    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#cbd5e1';
     ctx.stroke();
 
-    // 5. SHKALLËZIMI ME TICKS DHE NUMRAT E GRADËVE ÇDO 10°
+    // 5. SHKALLËZIMI ME TICKS DHE NUMRAT ÇDO 10°
     ctx.fillStyle = '#64748b';
-    ctx.font = '10px "Inter", sans-serif';
+    ctx.font = '9.5px "Inter", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
@@ -775,12 +778,12 @@ function drawClockFace(ctx, cx, cy, radius) {
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
-        ctx.strokeStyle = isAxis ? '#475569' : '#94a3b8';
-        ctx.lineWidth = isAxis ? 1.4 : 0.8;
+        ctx.strokeStyle = isAxis ? '#64748b' : '#94a3b8';
+        ctx.lineWidth = isAxis ? 1.3 : 0.8;
         ctx.stroke();
 
         // Numrat jashtë rrethit
-        const labelRadius = radius + 15;
+        const labelRadius = radius + 14;
         const lx = cx + labelRadius * cos;
         const ly = cy - labelRadius * sin;
         ctx.fillText(deg.toString(), lx, ly);
@@ -809,7 +812,7 @@ function drawVector(ctx, cx, cy, length, angleDeg, color, label, isVoltage) {
     ctx.moveTo(cx, cy);
     ctx.lineTo(endX, endY);
     ctx.strokeStyle = color;
-    ctx.lineWidth = isVoltage ? 2.3 : 2.0;
+    ctx.lineWidth = isVoltage ? 2.2 : 2.0;
     ctx.stroke();
 
     // Shigjeta në majë
@@ -836,34 +839,33 @@ function drawVector(ctx, cx, cy, length, angleDeg, color, label, isVoltage) {
     const lx = endX + labelOffset * cos;
     const ly = endY - labelOffset * sin;
 
-    // Vizato vlerën me highlight badge të lehtë
+    // Highlight me ngjyrë të lehtë të tejdukshme
     drawHighlightBadge(ctx, label, lx, ly, color, isVoltage);
 
     ctx.restore();
 }
 
 /**
- * HIGHLIGHT BADGE ME NGJYRE TË LEHTË TË TEJDUKSHME
+ * HIGHLIGHT BADGE ME NGJYRË TË LEHTË TË TEJDUKSHME
  */
 function drawHighlightBadge(ctx, text, x, y, color, isVoltage) {
     ctx.save();
     ctx.font = 'bold 11px "Inter", sans-serif';
     const metrics = ctx.measureText(text);
-    const padX = 6;
-    const padY = 3;
+    const padX = 5;
+    const padY = 2;
     const w = metrics.width + padX * 2;
-    const h = 18;
+    const h = 16;
 
     let rx = x - w / 2;
     let ry = y - h / 2;
 
-    // Mbaj brenda canvasit
     rx = Math.max(4, Math.min(canvas.width - w - 4, rx));
     ry = Math.max(4, Math.min(canvas.height - h - 4, ry));
 
-    const r = 4; // Rrezja e qosheve
+    const r = 3;
 
-    // Prapavijë me qoshe të lakuara
+    // Kutia me prapavijë të lehtë të tejdukshme
     ctx.beginPath();
     ctx.moveTo(rx + r, ry);
     ctx.lineTo(rx + w - r, ry);
@@ -876,13 +878,11 @@ function drawHighlightBadge(ctx, text, x, y, color, isVoltage) {
     ctx.quadraticCurveTo(rx, ry, rx + r, ry);
     ctx.closePath();
 
-    // Ngjyrë e lehtë e tejdukshme si backgroundi
-    ctx.fillStyle = isVoltage ? 'rgba(239, 246, 255, 0.90)' : 'rgba(254, 242, 242, 0.90)';
+    ctx.fillStyle = isVoltage ? 'rgba(239, 246, 255, 0.88)' : 'rgba(254, 242, 242, 0.88)';
     ctx.fill();
 
-    // Kornizë e hollë delikate
-    ctx.strokeStyle = isVoltage ? 'rgba(37, 99, 235, 0.35)' : 'rgba(220, 38, 38, 0.35)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = isVoltage ? 'rgba(191, 219, 254, 0.75)' : 'rgba(254, 202, 202, 0.75)';
+    ctx.lineWidth = 0.8;
     ctx.stroke();
 
     // Teksti
