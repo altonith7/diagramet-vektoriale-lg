@@ -1,988 +1,1045 @@
-// Konfigurimet e kolonave për dy formatet
-const FORMAT_CONFIGS = {
-    'ME_LN': {
-        SERIAL: 1, STATION: 2, TIME: 3,
-        I1: 5, I2: 6, I3: 7, I_LN: 8,
-        U1: 9, U2: 10, U3: 11,
-        ANG_I1: 12, ANG_I2: 13, ANG_I3: 14,
-        ANG_U2: 15, ANG_U3: 16,
-        anglesRelativeToU1: true
-    },
-    'PA_LN': {
-        SERIAL: 1, STATION: 2, TIME: 3,
-        I1: 5, I2: 6, I3: 7,
-        U1: 8, U2: 9, U3: 10,
-        ANG_I1: 11, ANG_I2: 12, ANG_I3: 13,
-        ANG_U2: 14, ANG_U3: 15,
-        anglesRelativeToU1: false
-    }
-};
+/**
+ * Diagramet Vektoriale - Landis+Gyr (LG)
+ * Përfshin: Boshtet x=0, y=0 pak më të theksuara, vija të holla çdo 20°,
+ * dhe highlight me prapavijë të lehtë të tejdukshme te vlerat.
+ */
 
-// Variablat globale
-let excelData = [];
-let currentRowIndex = 0;
-let headers = [];
-let originalHeaders = [];
-let rowStatuses = [];
-let rowComments = [];
-let rowDiagnostics = [];
-let filteredIndices = [];
+// Gjendja globale e të dhënave
+let allMeters = [];
+let filteredMeters = [];
+let currentIndex = 0;
 
 // Filtrat aktivë
-let currentStatusFilter = 'all';
-let selectedGrupi = 'ALL';
-let selectedKonstanta = 'ALL';
+let currentStatusFilter = 'ALL';
+let currentTarifFilter = 'ALL';
+let currentConstFilter = 'ALL';
+let currentSearchTerm = '';
 
-let commentColIdx = -1;
-let currentRowData = {};
-let pdfDiagnostics = [];
+// Nisja e aplikacionit
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initApp);
+} else {
+    initApp();
+}
 
-let currentFormat = 'PA_LN';
-let currentIDX = FORMAT_CONFIGS['PA_LN'];
+function initApp() {
+    setupEventListeners();
+    drawEmptyCanvas();
+}
 
-let canvas, ctx;
-
-// INICIALIZIMI PAS NGARKIMIT TË DOM-it
-document.addEventListener('DOMContentLoaded', function () {
-    canvas = document.getElementById('vektorCanvas');
-    if (canvas) {
-        ctx = canvas.getContext('2d');
+function setupEventListeners() {
+    // Import Excel
+    const fileInput = document.getElementById('excelFileInput');
+    if (fileInput) {
+        fileInput.addEventListener('change', handleExcelUpload);
     }
 
-    inicializoBannerSearch();
-    azhurnoTopBanner();
-    perditesoManualisht();
-});
-
-// Inicializimi i fushave të kërkimit te Shirit i Zi
-function inicializoBannerSearch() {
-    const bannerInputs = document.querySelectorAll('.banner-input');
-    bannerInputs.forEach(input => {
-        input.addEventListener('focus', function () {
-            this.select();
+    // Filtrat e Statusit (Gjithsej, Gabime, Vërejtje, Rregullt)
+    const pills = document.querySelectorAll('.stat-pill');
+    pills.forEach(pill => {
+        pill.addEventListener('click', (e) => {
+            pills.forEach(p => p.classList.remove('active'));
+            pill.classList.add('active');
+            currentStatusFilter = pill.getAttribute('data-filter');
+            applyFilters();
         });
+    });
 
-        input.addEventListener('keydown', function (e) {
+    // Kërkimi në Sidebar
+    const searchInput = document.getElementById('sidebarSearch');
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            currentSearchTerm = e.target.value.toLowerCase().trim();
+            applyFilters();
+        });
+    }
+
+    // Filtrat e Dropdowns në Banner
+    const tarifSelect = document.getElementById('filterTarifGroup');
+    if (tarifSelect) {
+        tarifSelect.addEventListener('change', (e) => {
+            currentTarifFilter = e.target.value;
+            applyFilters();
+        });
+    }
+
+    const constSelect = document.getElementById('filterConstant');
+    if (constSelect) {
+        constChangeHandler = (e) => {
+            currentConstFilter = e.target.value;
+            applyFilters();
+        };
+        constSelect.addEventListener('change', constChangeHandler);
+    }
+
+    // Navigimi me Njehsor (◄, ►, Input) në Banner
+    const btnPrevMeter = document.getElementById('btnPrevMeter');
+    const btnNextMeter = document.getElementById('btnNextMeter');
+    const metaMeterInput = document.getElementById('metaMeterInput');
+
+    if (btnPrevMeter) {
+        btnPrevMeter.addEventListener('click', () => navigateRecord(currentIndex - 1));
+    }
+    if (btnNextMeter) {
+        btnNextMeter.addEventListener('click', () => navigateRecord(currentIndex + 1));
+    }
+    if (metaMeterInput) {
+        metaMeterInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
-                e.preventDefault();
-                const field = this.getAttribute('data-field');
-                const val = this.value;
-                kerkoNgaBanner(field, val);
-            } else if (e.key === 'Escape') {
-                this.blur();
-                azhurnoTopBanner();
+                searchMeterDirectly(metaMeterInput.value.trim());
             }
         });
+    }
 
-        input.addEventListener('blur', function () {
-            setTimeout(azhurnoTopBanner, 150);
+    // Navigatori Slider në Panelin Qendror
+    const recordSlider = document.getElementById('recordSlider');
+    const sliderBtnPrev = document.getElementById('sliderBtnPrev');
+    const sliderBtnNext = document.getElementById('sliderBtnNext');
+
+    if (recordSlider) {
+        recordSlider.addEventListener('input', (e) => {
+            navigateRecord(parseInt(e.target.value, 10));
         });
-    });
-}
+    }
+    if (sliderBtnPrev) {
+        sliderBtnPrev.addEventListener('click', () => navigateRecord(currentIndex - 1));
+    }
+    if (sliderBtnNext) {
+        sliderBtnNext.addEventListener('click', () => navigateRecord(currentIndex + 1));
+    }
 
-// MBUSHJA E MENYVE TË FILTRAVE PËR GRUPIN DHE KONSTANTËN NGA EXCEL
-function populloDropdowns() {
-    const grupiSelect = document.getElementById('b_grupi_select');
-    const konstantaSelect = document.getElementById('b_konstanta_select');
+    // Eksportet
+    const btnExportPDF = document.getElementById('btnExportPDF');
+    const btnExportExcel = document.getElementById('btnExportExcel');
 
-    const grupeSet = new Set();
-    const konstanteSet = new Set();
-
-    excelData.forEach(row => {
-        const gVal = getRowValue(row, ['grupi', 'tarifor']);
-        if (gVal && gVal !== '-') grupeSet.add(String(gVal).trim());
-
-        const kVal = getRowValue(row, ['konstant']);
-        if (kVal && kVal !== '-') konstanteSet.add(String(kVal).trim());
-    });
-
-    // Popullo Grupin
-    grupiSelect.innerHTML = '<option value="ALL">- Të gjitha -</option>';
-    Array.from(grupeSet).sort().forEach(g => {
-        const opt = document.createElement('option');
-        opt.value = g;
-        opt.textContent = g;
-        grupiSelect.appendChild(opt);
-    });
-
-    // Popullo Konstantën
-    konstantaSelect.innerHTML = '<option value="ALL">- Të gjitha -</option>';
-    Array.from(konstanteSet).sort((a,b) => (parseFloat(a)||0) - (parseFloat(b)||0)).forEach(k => {
-        const opt = document.createElement('option');
-        opt.value = k;
-        opt.textContent = k;
-        konstantaSelect.appendChild(opt);
-    });
-}
-
-// FUNKSIONI QË THIRRET KUR ZGJIDHET NJË GRUP OSE KONSTANTË NË SHIRIT
-function filtriBannerNdryshoi() {
-    selectedGrupi = document.getElementById('b_grupi_select').value;
-    selectedKonstanta = document.getElementById('b_konstanta_select').value;
-
-    aplikoFiltratKryesore();
-
-    if (filteredIndices.length > 0) {
-        loadRow(filteredIndices[0]);
-    } else {
-        alert("Nuk ka asnjë njehsor me këto kritere filtrimi!");
-        document.getElementById('b_grupi_select').value = 'ALL';
-        document.getElementById('b_konstanta_select').value = 'ALL';
-        selectedGrupi = 'ALL';
-        selectedKonstanta = 'ALL';
-        aplikoFiltratKryesore();
-        loadRow(filteredIndices[0] || 0);
+    if (btnExportPDF) {
+        btnExportPDF.addEventListener('click', exportToPDF);
+    }
+    if (btnExportExcel) {
+        btnExportExcel.addEventListener('click', exportToExcel);
     }
 }
 
-// LOGJIKA QENDRORE E FILTRIMIT (STATUS + GRUP + KONSTANTË)
-function aplikoFiltratKryesore() {
-    filteredIndices = [];
+// ==========================================================================
+// LEXIMI DHE PROCESIMI I EXCEL-IT
+// ==========================================================================
+function handleExcelUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
 
-    excelData.forEach((row, idx) => {
-        const matchesStatus = (currentStatusFilter === 'all' || rowStatuses[idx] === currentStatusFilter);
-
-        const rGrupi = String(getRowValue(row, ['grupi', 'tarifor']) || '').trim();
-        const matchesGrupi = (selectedGrupi === 'ALL' || rGrupi === selectedGrupi);
-
-        const rKonst = String(getRowValue(row, ['konstant']) || '').trim();
-        const matchesKonst = (selectedKonstanta === 'ALL' || rKonst === selectedKonstanta);
-
-        if (matchesStatus && matchesGrupi && matchesKonst) {
-            filteredIndices.push(idx);
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+        try {
+            const data = new Uint8Array(evt.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            
+            const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+            processRows(rows);
+        } catch (err) {
+            console.error("Gabim gjatë leximit të Excel:", err);
+            alert("Gabim gjatë leximit të skedarit Excel. Sigurohuni që formati është i saktë.");
         }
-    });
-
-    const slider = document.getElementById('rowSlider');
-    slider.max = Math.max(1, filteredIndices.length);
-    document.getElementById('totalRows').textContent = filteredIndices.length;
-}
-
-function getRowValue(rowObj, keywords) {
-    if (!rowObj) return '-';
-    for (let key in rowObj) {
-        let k = key.toLowerCase();
-        for (let kw of keywords) {
-            if (k.includes(kw)) {
-                let v = rowObj[key];
-                return (v !== undefined && v !== null && String(v).trim() !== '') ? v : '-';
-            }
-        }
-    }
-    return '-';
-}
-
-// KËRKIMI ME SHKRIM NGA SHIRITI
-function kerkoNgaBanner(fieldName, query) {
-    if (!excelData || excelData.length === 0) {
-        alert("Ju lutem importoni fillimisht skedarin Excel!");
-        azhurnoTopBanner();
-        return;
-    }
-    if (!query || query.trim() === "" || query.trim() === "-") {
-        azhurnoTopBanner();
-        return;
-    }
-
-    const q = query.trim().toLowerCase();
-    const total = excelData.length;
-    let foundIdx = -1;
-
-    const fieldKeywords = {
-        'njehsori': ['njehsor', 'meter', 'serial', 'pa pajisjes'],
-        'distrikti': ['distrikt'],
-        'shifra': ['shifra'],
-        'konsumatori': ['konsumator', 'emri'],
-        'adresa': ['adresa', 'lokacioni'],
-        'ts': ['emri i ts', 'ts', 'trafostacion']
     };
+    reader.readAsArrayBuffer(file);
+}
 
-    const keywords = fieldKeywords[fieldName] || [fieldName];
-
-    function getVal(rowObj) {
-        if (fieldName === 'njehsori') {
-            if (currentIDX && rowObj[originalHeaders[currentIDX.SERIAL]] !== undefined) {
-                return String(rowObj[originalHeaders[currentIDX.SERIAL]]);
-            }
-        }
-        return String(getRowValue(rowObj, keywords));
+function processRows(rows) {
+    if (!rows || rows.length < 2) {
+        alert("Skedari nuk përmban të dhëna të mjaftueshme.");
+        return;
     }
 
-    for (let i = 1; i <= total; i++) {
-        let testIdx = (currentRowIndex + i) % total;
-        let v = getVal(excelData[testIdx]).toLowerCase();
-        if (v.includes(q)) {
-            foundIdx = testIdx;
+    let headerRowIdx = -1;
+    for (let i = 0; i < Math.min(10, rows.length); i++) {
+        const rowStr = rows[i].map(c => String(c).toUpperCase()).join(' ');
+        if (rowStr.includes('NJEHSORI') || rowStr.includes('SERIAL') || rowStr.includes('KONSUMATORI') || rowStr.includes('U1') || rowStr.includes('32.7.0')) {
+            headerRowIdx = i;
             break;
         }
     }
 
-    if (foundIdx !== -1) {
-        if (!filteredIndices.includes(foundIdx)) {
-            if (confirm(`U gjet njehsori në rreshtin ${foundIdx + 1}, por nuk përfshihet në filtrat aktivë.\n\nA dëshironi të hiqni filtrat për ta shfaqur?`)) {
-                document.getElementById('b_grupi_select').value = 'ALL';
-                document.getElementById('b_konstanta_select').value = 'ALL';
-                selectedGrupi = 'ALL';
-                selectedKonstanta = 'ALL';
-                setFilter('all');
-                currentRowIndex = foundIdx;
-                loadRow(currentRowIndex);
-            } else {
-                azhurnoTopBanner();
-            }
-        } else {
-            currentRowIndex = foundIdx;
-            loadRow(currentRowIndex);
-        }
-    } else {
-        alert(`Nuk u gjet asnjë rezultat për: "${query}"`);
-        azhurnoTopBanner();
+    if (headerRowIdx === -1) {
+        headerRowIdx = 0;
     }
-}
 
-// PËRDITËSIMI I SHIRITIT DHE HAPËSIRËS SË NJEHSORIT
-function azhurnoTopBanner() {
-    const setVal = (id, val) => {
-        const el = document.getElementById(id);
-        if (el && document.activeElement !== el) {
-            el.value = (val !== undefined && val !== null && String(val).trim() !== '') ? val : '-';
+    const headers = rows[headerRowIdx].map(h => String(h).trim());
+    const headerUpper = headers.map(h => h.toUpperCase());
+
+    const hasNeutralCurrent = headerUpper.some(h => 
+        h.includes('91.7.0') || 
+        h.includes('IN') || 
+        h.includes('I_N') || 
+        h.includes('NEUT')
+    );
+    const fileFormat = hasNeutralCurrent ? 'ME_LN' : 'PA_LN';
+
+    function findCol(keywords) {
+        for (let kw of keywords) {
+            const kwUp = kw.toUpperCase();
+            const idx = headerUpper.findIndex(h => h.includes(kwUp));
+            if (idx !== -1) return idx;
         }
+        return -1;
+    }
+
+    const colIdx = {
+        district: findCol(['DISTRIKTI', 'RAJONI']),
+        meterNumber: findCol(['NJEHSORI', 'NR_NJEHSORIT', 'SERIAL', 'METER']),
+        shifra: findCol(['SHIFRA', 'KODI_KONSUMATORIT', 'ID_KONSUMATORIT']),
+        customer: findCol(['KONSUMATORI', 'EMRI_KONSUMATORIT', 'EMRI']),
+        address: findCol(['ADRESA', 'VENDBANIMI']),
+        tsName: findCol(['TRAFO', 'EMRI_I_TS', 'TS', 'STACIONI']),
+        tarifGroup: findCol(['TARIF', 'GR_TARIF', 'GRUPI']),
+        constant: findCol(['KONSTANTA', 'CONST', 'K']),
+
+        // Tensionet dhe Këndet
+        u1: findCol(['32.7.0', 'U1', 'VOLTAGE_1']),
+        u2: findCol(['52.7.0', 'U2', 'VOLTAGE_2']),
+        u3: findCol(['72.7.0', 'U3', 'VOLTAGE_3']),
+        angU1: findCol(['ANGLE_U1', 'KENDI_U1', 'ANG_U1']),
+        angU2: findCol(['ANGLE_U2', 'KENDI_U2', 'ANG_U2']),
+        angU3: findCol(['ANGLE_U3', 'KENDI_U3', 'ANG_U3']),
+
+        // Rrymat dhe Këndet
+        i1: findCol(['31.7.0', 'I1', 'CURRENT_1']),
+        i2: findCol(['51.7.0', 'I2', 'CURRENT_2']),
+        i3: findCol(['71.7.0', 'I3', 'CURRENT_3']),
+        inCurrent: findCol(['91.7.0', 'IN', 'CURRENT_N', 'NEUTRAL']),
+        angI1: findCol(['ANGLE_I1', 'KENDI_I1', 'ANG_I1', '81.7.4']),
+        angI2: findCol(['ANGLE_I2', 'KENDI_I2', 'ANG_I2', '81.7.15']),
+        angI3: findCol(['ANGLE_I3', 'KENDI_I3', 'ANG_I3', '81.7.26']),
+
+        // Fuqitë dhe cosφ
+        cosPhi: findCol(['13.7.0', 'PF', 'COS_PHI', 'FAKTORI']),
+        pActive: findCol(['1.7.0', 'P_AKTIVE', 'ACTIVE_POWER', 'P']),
+        qReactive: findCol(['3.7.0', 'Q_REAKTIVE', 'REACTIVE_POWER', 'Q']),
+        sApparent: findCol(['9.7.0', 'S_NAENNAINEN', 'APPARENT_POWER', 'S'])
     };
 
-    setVal('b_distrikti', getRowValue(currentRowData, ['distrikt']));
+    allMeters = [];
+    let uniqueTarifs = new Set();
+    let uniqueConsts = new Set();
 
-    let njehVal = '-';
-    if (currentIDX && currentRowData && currentRowData[originalHeaders[currentIDX.SERIAL]] !== undefined) {
-        njehVal = currentRowData[originalHeaders[currentIDX.SERIAL]];
-    } else {
-        njehVal = getRowValue(currentRowData, ['njehsor', 'meter', 'serial', 'pa pajisjes']);
-    }
-    setVal('b_njehsori', njehVal);
+    for (let r = headerRowIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!row || row.length === 0) continue;
 
-    // Vendos numrin e njehsorit edhe mbi diagramin rrethor
-    const badgeEl = document.getElementById('badgeMeterNumber');
-    if (badgeEl) badgeEl.textContent = njehVal;
+        const meterNum = colIdx.meterNumber !== -1 ? String(row[colIdx.meterNumber] || '').trim() : '';
+        const customer = colIdx.customer !== -1 ? String(row[colIdx.customer] || '').trim() : '';
 
-    setVal('b_shifra', getRowValue(currentRowData, ['shifra']));
-    setVal('b_konsumatori', getRowValue(currentRowData, ['konsumator', 'emri']));
-    setVal('b_adresa', getRowValue(currentRowData, ['adresa', 'lokacioni']));
-    setVal('b_ts', getRowValue(currentRowData, ['emri i ts', 'ts', 'trafostacion']));
-}
+        if (!meterNum && !customer) continue;
 
-function detektoFormat(headerArr) {
-    const hasLN = headerArr.some(h => {
-        const s = String(h).toLowerCase();
-        return s.includes('91.7.0') || (s.includes('rryma') && s.includes('ln'));
-    });
-    return hasLN ? 'ME_LN' : 'PA_LN';
-}
+        function getNum(idx) {
+            if (idx === -1 || row[idx] === undefined || row[idx] === '') return 0;
+            let valStr = String(row[idx]).replace(',', '.').trim();
+            let parsed = parseFloat(valStr);
+            return isNaN(parsed) ? 0 : Math.abs(parsed);
+        }
 
-function parseAngle(val, def = 0) {
-    if (val === undefined || val === null || val === '') return def;
-    let n = parseFloat(val);
-    return isNaN(n) ? def : n;
-}
+        function getAngle(idx, defaultVal = 0) {
+            if (idx === -1 || row[idx] === undefined || row[idx] === '') return defaultVal;
+            let valStr = String(row[idx]).replace(',', '.').trim();
+            let parsed = parseFloat(valStr);
+            return isNaN(parsed) ? defaultVal : parsed;
+        }
 
-function getRelativeAngle(angI, angU) {
-    let diff = angI - angU;
-    while (diff > 180) diff -= 360;
-    while (diff < -180) diff += 360;
-    return diff;
-}
+        const u1 = getNum(colIdx.u1);
+        const u2 = getNum(colIdx.u2);
+        const u3 = getNum(colIdx.u3);
 
-// LEXIMI I SKEDARIT EXCEL
-const excelFileInput = document.getElementById('excelFile');
-if (excelFileInput) {
-    excelFileInput.addEventListener('change', function (e) {
-        const file = e.target.files[0];
-        if (!file) return;
+        let angU1 = getAngle(colIdx.angU1, 0);
+        let angU2 = getAngle(colIdx.angU2, 240);
+        let angU3 = getAngle(colIdx.angU3, 120);
 
-        const reader = new FileReader();
-        reader.onload = function (evt) {
-            const data = new Uint8Array(evt.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
-            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const i1 = getNum(colIdx.i1);
+        const i2 = getNum(colIdx.i2);
+        const i3 = getNum(colIdx.i3);
+        const inVal = colIdx.inCurrent !== -1 ? getNum(colIdx.inCurrent) : 0;
 
-            const rawData = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-            if (rawData.length < 2) {
-                alert("Skedari nuk përmban të dhëna!");
-                return;
-            }
+        let angI1 = getAngle(colIdx.angI1, 0);
+        let angI2 = getAngle(colIdx.angI2, 240);
+        let angI3 = getAngle(colIdx.angI3, 120);
 
-            originalHeaders = rawData[0];
-            headers = originalHeaders.map(h => String(h || '').trim());
+        if (fileFormat === 'PA_LN') {
+            angI2 = ((angI2 + angU2) % 360 + 360) % 360;
+            angI3 = ((angI3 + angU3) % 360 + 360) % 360;
+        }
 
-            currentFormat = detektoFormat(headers);
-            currentIDX = FORMAT_CONFIGS[currentFormat];
+        const district = colIdx.district !== -1 ? String(row[colIdx.district] || '').trim() : '-';
+        const shifra = colIdx.shifra !== -1 ? String(row[colIdx.shifra] || '').trim() : '-';
+        const address = colIdx.address !== -1 ? String(row[colIdx.address] || '').trim() : '-';
+        const tsName = colIdx.tsName !== -1 ? String(row[colIdx.tsName] || '').trim() : '-';
+        const tarifGroup = colIdx.tarifGroup !== -1 ? String(row[colIdx.tarifGroup] || '').trim() : '-';
+        const constant = colIdx.constant !== -1 ? String(row[colIdx.constant] || '').trim() : '-';
 
-            excelData = XLSX.utils.sheet_to_json(sheet);
-            rowComments = new Array(excelData.length).fill('');
-            rowDiagnostics = new Array(excelData.length).fill('');
+        if (tarifGroup && tarifGroup !== '-') uniqueTarifs.add(tarifGroup);
+        if (constant && constant !== '-') uniqueConsts.add(constant);
 
-            komentoKolonen();
-            klasifikoTeGjitha();
+        const cosPhi = colIdx.cosPhi !== -1 ? getNum(colIdx.cosPhi) : 1.0;
+        const pActive = colIdx.pActive !== -1 ? getNum(colIdx.pActive) : 0;
+        const qReactive = colIdx.qReactive !== -1 ? getNum(colIdx.qReactive) : 0;
+        const sApparent = colIdx.sApparent !== -1 ? getNum(colIdx.sApparent) : 0;
 
-            // Mbush dropdowns e grupit dhe konstantës
-            populloDropdowns();
-
-            document.getElementById('navControls').style.display = 'block';
-
-            currentStatusFilter = 'all';
-            selectedGrupi = 'ALL';
-            selectedKonstanta = 'ALL';
-            aplikoFiltratKryesore();
-
-            loadRow(0);
+        const record = {
+            id: allMeters.length + 1,
+            district,
+            meterNumber: meterNum || `NJEHSORI-${allMeters.length + 1}`,
+            shifra,
+            customer: customer || 'E Panjohur',
+            address,
+            tsName,
+            tarifGroup,
+            constant,
+            u1, u2, u3,
+            angU1, angU2, angU3,
+            i1, i2, i3,
+            inVal,
+            angI1, angI2, angI3,
+            cosPhi,
+            pActive, qReactive, sApparent,
+            fileFormat
         };
-        reader.readAsArrayBuffer(file);
-    });
+
+        record.diagnosis = runDiagnostics(record);
+        allMeters.push(record);
+    }
+
+    populateDropdowns(Array.from(uniqueTarifs), Array.from(uniqueConsts));
+    applyFilters();
 }
 
-function komentoKolonen() {
-    commentColIdx = headers.findIndex(h => {
-        const s = h.toLowerCase();
-        return s.includes('koment') || s.includes('vërejtje') || s.includes('verejtje');
-    });
-    if (commentColIdx !== -1) {
-        const colName = originalHeaders[commentColIdx];
-        excelData.forEach((row, idx) => {
-            if (row[colName]) rowComments[idx] = String(row[colName]);
+// ==========================================================================
+// DIAGNOZA AUTOMATIKE
+// ==========================================================================
+function runDiagnostics(m) {
+    const issues = [];
+    let status = 'OK';
+
+    // 1. Tensionet
+    const maxU = Math.max(m.u1, m.u2, m.u3);
+    const minU = Math.min(m.u1, m.u2, m.u3);
+    const diffU = maxU - minU;
+
+    if (maxU > 10) {
+        if (diffU > 15) {
+            issues.push({ text: `Asimetri e rëndë e tensioneve (dallimi ${diffU.toFixed(1)}V > 15V)`, type: 'ERROR' });
+            status = 'ERROR';
+        } else if (diffU >= 5) {
+            issues.push({ text: `Dallim tensionesh fazore (${diffU.toFixed(1)}V midis fazave)`, type: 'WARNING' });
+            if (status !== 'ERROR') status = 'WARNING';
+        }
+    } else {
+        issues.push({ text: 'Tensionet janë afër zeros ose mungojnë', type: 'ERROR' });
+        status = 'ERROR';
+    }
+
+    // 2. Rrymat dhe CT Reversed
+    const maxI = Math.max(m.i1, m.i2, m.i3);
+    const minI = Math.min(m.i1, m.i2, m.i3);
+    const diffI = maxI - minI;
+
+    function checkPhaseCT(uAng, iAng, phaseName, iVal) {
+        if (iVal < 0.1) {
+            issues.push({ text: `Rrymë e ulët në ${phaseName} (${iVal.toFixed(2)}A < 0.1A)`, type: 'WARNING' });
+            if (status !== 'ERROR') status = 'WARNING';
+            return;
+        }
+        let diff = (iAng - uAng) % 360;
+        if (diff > 180) diff -= 360;
+        if (diff < -180) diff += 360;
+
+        if (Math.abs(diff) > 90) {
+            issues.push({ text: `CT i kthyer mbrapsht në ${phaseName} (këndi relativ: ${diff.toFixed(1)}°)`, type: 'ERROR' });
+            status = 'ERROR';
+        }
+    }
+
+    checkPhaseCT(m.angU1, m.angI1, 'Faza 1 (L1)', m.i1);
+    checkPhaseCT(m.angU2, m.angI2, 'Faza 2 (L2)', m.i2);
+    checkPhaseCT(m.angU3, m.angI3, 'Faza 3 (L3)', m.i3);
+
+    if (maxI > 0.1) {
+        if (diffI > 5) {
+            issues.push({ text: `Asimetri e theksuar e rrymave (dallimi ${diffI.toFixed(2)}A > 5A)`, type: 'ERROR' });
+            status = 'ERROR';
+        } else if (diffI >= 1) {
+            issues.push({ text: `Ngarkesë e paekuilibruar midis fazave (dallimi ${diffI.toFixed(2)}A)`, type: 'WARNING' });
+            if (status !== 'ERROR') status = 'WARNING';
+        }
+    }
+
+    // 3. Faktori i Fuqisë (cosφ)
+    if (m.cosPhi < 0.70 && maxI >= 0.1) {
+        issues.push({ text: `Faktori i fuqisë tepër i ulët (cosφ = ${m.cosPhi.toFixed(2)} < 0.70)`, type: 'ERROR' });
+        status = 'ERROR';
+    } else if (m.cosPhi < 0.90 && maxI >= 0.1) {
+        issues.push({ text: `Faktori i fuqisë nën nivelin optimal (cosφ = ${m.cosPhi.toFixed(2)} < 0.90)`, type: 'WARNING' });
+        if (status !== 'ERROR') status = 'WARNING';
+    }
+
+    if (issues.length === 0) {
+        issues.push({ text: 'Të gjithë parametrat elektrikë janë brenda normave optimale.', type: 'OK' });
+    }
+
+    return { status, issues };
+}
+
+// ==========================================================================
+// FILTRIMI DHE NAVIGIMI
+// ==========================================================================
+function populateDropdowns(tarifs, consts) {
+    const selTarif = document.getElementById('filterTarifGroup');
+    const selConst = document.getElementById('filterConstant');
+
+    if (selTarif) {
+        selTarif.innerHTML = '<option value="ALL">Të gjitha</option>';
+        tarifs.sort().forEach(t => {
+            selTarif.innerHTML += `<option value="${t}">${t}</option>`;
+        });
+    }
+
+    if (selConst) {
+        selConst.innerHTML = '<option value="ALL">Të gjitha</option>';
+        consts.sort().forEach(c => {
+            selConst.innerHTML += `<option value="${c}">${c}</option>`;
         });
     }
 }
 
-function klasifikoTeGjitha() {
-    rowStatuses = [];
-    const counts = { error: 0, warning: 0, ok: 0 };
-
-    excelData.forEach((row, idx) => {
-        const res = klasifikoDetajuar(row);
-        rowStatuses.push(res.status);
-        rowDiagnostics[idx] = res.messages.join(' | ');
-        counts[res.status]++;
+function applyFilters() {
+    filteredMeters = allMeters.filter(m => {
+        if (currentStatusFilter !== 'ALL' && m.diagnosis.status !== currentStatusFilter) {
+            return false;
+        }
+        if (currentTarifFilter !== 'ALL' && m.tarifGroup !== currentTarifFilter) {
+            return false;
+        }
+        if (currentConstFilter !== 'ALL' && m.constant !== currentConstFilter) {
+            return false;
+        }
+        if (currentSearchTerm) {
+            const meterMatch = m.meterNumber.toLowerCase().includes(currentSearchTerm);
+            const custMatch = m.customer.toLowerCase().includes(currentSearchTerm);
+            if (!meterMatch && !custMatch) return false;
+        }
+        return true;
     });
 
-    document.getElementById('cnt_all').textContent = excelData.length;
-    document.getElementById('cnt_err').textContent = counts.error;
-    document.getElementById('cnt_warn').textContent = counts.warning;
-    document.getElementById('cnt_ok').textContent = counts.ok;
-}
+    updateCounters();
+    renderSidebarTable();
 
-function klasifikoDetajuar(row) {
-    const getVal = (idx) => Math.abs(parseFloat(row[originalHeaders[idx]]) || 0);
-
-    const u1 = getVal(currentIDX.U1);
-    const u2 = getVal(currentIDX.U2);
-    const u3 = getVal(currentIDX.U3);
-
-    const i1 = getVal(currentIDX.I1);
-    const i2 = getVal(currentIDX.I2);
-    const i3 = getVal(currentIDX.I3);
-
-    const angU2 = parseAngle(row[originalHeaders[currentIDX.ANG_U2]], 120);
-    const angU3 = parseAngle(row[originalHeaders[currentIDX.ANG_U3]], 240);
-
-    const angI1_raw = parseAngle(row[originalHeaders[currentIDX.ANG_I1]], 0);
-    const angI2_raw = parseAngle(row[originalHeaders[currentIDX.ANG_I2]], 0);
-    const angI3_raw = parseAngle(row[originalHeaders[currentIDX.ANG_I3]], 0);
-
-    let phi1_rel, phi2_rel, phi3_rel;
-
-    if (currentIDX.anglesRelativeToU1) {
-        phi1_rel = getRelativeAngle(angI1_raw, 0);
-        phi2_rel = getRelativeAngle(angI2_raw, angU2);
-        phi3_rel = getRelativeAngle(angI3_raw, angU3);
+    if (filteredMeters.length > 0) {
+        if (currentIndex >= filteredMeters.length) {
+            currentIndex = 0;
+        }
+        selectRecord(currentIndex);
     } else {
-        phi1_rel = angI1_raw;
-        phi2_rel = angI2_raw;
-        phi3_rel = angI3_raw;
+        currentIndex = 0;
+        clearDetails();
+        drawEmptyCanvas();
     }
-
-    const messages = [];
-    let hasError = false;
-    let hasWarning = false;
-
-    // Tensioni
-    const maxU = Math.max(u1, u2, u3);
-    const minU = Math.min(u1, u2, u3);
-    const dallimiU = maxU - minU;
-
-    if (dallimiU > 15.0) {
-        hasError = true;
-        messages.push(`Asimetri e lartë tensioni (Dallimi: ${dallimiU.toFixed(1)}V)`);
-    } else if (dallimiU >= 5.0) {
-        hasWarning = true;
-        messages.push(`Asimetri e lehtë tensioni (Dallimi: ${dallimiU.toFixed(1)}V)`);
-    }
-
-    // Rryma
-    const maxI = Math.max(i1, i2, i3);
-    const minI = Math.min(i1, i2, i3);
-    const dallimiI = maxI - minI;
-
-    if (maxI > 0.1) {
-        if (dallimiI > 5.0) {
-            hasError = true;
-            messages.push(`Asimetri e theksuar rryme (Dallimi: ${dallimiI.toFixed(2)}A)`);
-        } else if (dallimiI >= 1.0) {
-            hasWarning = true;
-            messages.push(`Asimetri e rrymës (Dallimi: ${dallimiI.toFixed(2)}A)`);
-        }
-    }
-
-    // CT & cosφ
-    const phis = [
-        { name: 'L1', phi: phi1_rel, i: i1 },
-        { name: 'L2', phi: phi2_rel, i: i2 },
-        { name: 'L3', phi: phi3_rel, i: i3 }
-    ];
-
-    phis.forEach(p => {
-        if (p.i < 0.1) {
-            hasWarning = true;
-            messages.push(`${p.name}: Rrymë shumë e vogël (${p.i.toFixed(2)}A)`);
-        } else {
-            if (Math.abs(p.phi) > 90) {
-                hasError = true;
-                messages.push(`${p.name}: CT i Kthyer mbrapsht! (Këndi: ${p.phi.toFixed(1)}°)`);
-            }
-            const pf = Math.cos(p.phi * Math.PI / 180);
-            if (pf < 0.7) {
-                hasError = true;
-                messages.push(`${p.name}: Faktor fuqie shumë i ulët (${pf.toFixed(2)})`);
-            } else if (pf < 0.9) {
-                hasWarning = true;
-                messages.push(`${p.name}: Faktor fuqie mesatar (${pf.toFixed(2)})`);
-            }
-        }
-    });
-
-    let status = 'ok';
-    if (hasError) status = 'error';
-    else if (hasWarning) status = 'warning';
-
-    if (messages.length === 0) messages.push("Gjendje e rregullt operimi.");
-    return { status, messages };
 }
 
-function setFilter(filterType) {
-    currentStatusFilter = filterType;
+function updateCounters() {
+    const countAll = allMeters.length;
+    const countError = allMeters.filter(m => m.diagnosis.status === 'ERROR').length;
+    const countWarning = allMeters.filter(m => m.diagnosis.status === 'WARNING').length;
+    const countOk = allMeters.filter(m => m.diagnosis.status === 'OK').length;
 
-    document.querySelectorAll('.f-btn').forEach(btn => btn.classList.remove('active'));
-    const btn = document.querySelector(`.f-${filterType === 'all' ? 'all' : filterType === 'error' ? 'err' : filterType === 'warning' ? 'warn' : 'ok'}`);
-    if (btn) btn.classList.add('active');
+    document.getElementById('countAll').innerText = countAll;
+    document.getElementById('countError').innerText = countError;
+    document.getElementById('countWarning').innerText = countWarning;
+    document.getElementById('countOk').innerText = countOk;
+}
 
-    const descMap = {
-        'all': 'Të gjitha rastet',
-        'error': 'Vetëm Rastet me Gabime (Errors)',
-        'warning': 'Vetëm Rastet me Paralajmërime (Warnings)',
-        'ok': 'Vetëm Rastet e Rregullta (OK)'
-    };
-    document.getElementById('currentFilterLbl').textContent = descMap[filterType];
+function renderSidebarTable() {
+    const tbody = document.getElementById('meterTableBody');
+    if (!tbody) return;
 
-    aplikoFiltratKryesore();
-
-    if (filteredIndices.length === 0) {
-        alert("Nuk ka asnjë njehsor për këtë filtër!");
-        setFilter('all');
+    if (filteredMeters.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="no-data">Nuk u gjet asnjë rekord me filtrat e zgjedhur.</td></tr>';
         return;
     }
 
-    let targetIdx = filteredIndices[0];
-    if (filteredIndices.includes(currentRowIndex)) {
-        targetIdx = currentRowIndex;
+    let html = '';
+    const maxRows = Math.min(filteredMeters.length, 500);
+    for (let i = 0; i < maxRows; i++) {
+        const m = filteredMeters[i];
+        const isSelected = i === currentIndex ? 'selected' : '';
+        const tagClass = m.diagnosis.status === 'OK' ? 'tag-ok' : (m.diagnosis.status === 'WARNING' ? 'tag-warning' : 'tag-error');
+
+        html += `
+            <tr class="${isSelected}" onclick="selectRecord(${i})">
+                <td style="color:#94a3b8;">${i + 1}</td>
+                <td class="bold-val">${m.meterNumber}</td>
+                <td title="${m.customer}">${m.customer}</td>
+                <td style="text-align: center;"><span class="table-status-tag ${tagClass}"></span></td>
+            </tr>
+        `;
     }
-    loadRow(targetIdx);
+
+    if (filteredMeters.length > 500) {
+        html += `<tr><td colspan="4" style="text-align:center; color:#64748b; font-size:11px;">...dhe ${filteredMeters.length - 500} rekorde të tjera</td></tr>`;
+    }
+
+    tbody.innerHTML = html;
 }
 
-function prevRow() {
-    let currPos = filteredIndices.indexOf(currentRowIndex);
-    if (currPos > 0) {
-        currPos--;
-        loadRow(filteredIndices[currPos]);
-    }
+function navigateRecord(newIndex) {
+    if (filteredMeters.length === 0) return;
+    if (newIndex < 0) newIndex = filteredMeters.length - 1;
+    if (newIndex >= filteredMeters.length) newIndex = 0;
+    selectRecord(newIndex);
 }
 
-function nextRow() {
-    let currPos = filteredIndices.indexOf(currentRowIndex);
-    if (currPos < filteredIndices.length - 1) {
-        currPos++;
-        loadRow(filteredIndices[currPos]);
-    }
+function selectRecord(index) {
+    if (!filteredMeters[index]) return;
+    currentIndex = index;
+
+    const rows = document.querySelectorAll('#meterTableBody tr');
+    rows.forEach((r, idx) => {
+        if (idx === index) r.classList.add('selected');
+        else r.classList.remove('selected');
+    });
+
+    const m = filteredMeters[currentIndex];
+    populateDetails(m);
+    drawVectorDiagram(m);
 }
 
-function sliderChanged(val) {
-    let pos = parseInt(val, 10) - 1;
-    if (pos >= 0 && pos < filteredIndices.length) {
-        loadRow(filteredIndices[pos]);
-    }
-}
-
-function jumpToRow(val) {
-    let pos = parseInt(val, 10) - 1;
-    if (pos >= 0 && pos < filteredIndices.length) {
-        loadRow(filteredIndices[pos]);
-    } else {
-        alert(`Numri duhet të jetë mes 1 dhe ${filteredIndices.length}`);
-    }
-}
-
-function loadRow(index) {
-    if (index < 0 || index >= excelData.length) return;
-    currentRowIndex = index;
-
-    let filteredPos = filteredIndices.indexOf(currentRowIndex);
-    if (filteredPos === -1) {
-        filteredPos = 0;
-    }
-
-    document.getElementById('rowSlider').value = filteredPos + 1;
-    document.getElementById('manualRowInput').value = filteredPos + 1;
-    document.getElementById('totalRows').textContent = filteredIndices.length;
-
-    const row = excelData[currentRowIndex];
-    currentRowData = row;
-
-    const getVal = (idx) => Math.abs(parseFloat(row[originalHeaders[idx]]) || 0);
-
-    const u1 = getVal(currentIDX.U1);
-    const u2 = getVal(currentIDX.U2);
-    const u3 = getVal(currentIDX.U3);
-
-    const i1 = getVal(currentIDX.I1);
-    const i2 = getVal(currentIDX.I2);
-    const i3 = getVal(currentIDX.I3);
-
-    const angU2 = parseAngle(row[originalHeaders[currentIDX.ANG_U2]], 120);
-    const angU3 = parseAngle(row[originalHeaders[currentIDX.ANG_U3]], 240);
-
-    const angI1_raw = parseAngle(row[originalHeaders[currentIDX.ANG_I1]], 0);
-    const angI2_raw = parseAngle(row[originalHeaders[currentIDX.ANG_I2]], 0);
-    const angI3_raw = parseAngle(row[originalHeaders[currentIDX.ANG_I3]], 0);
-
-    let angI1_fromU1, angI2_fromU1, angI3_fromU1;
-
-    if (currentIDX.anglesRelativeToU1) {
-        angI1_fromU1 = angI1_raw;
-        angI2_fromU1 = angI2_raw;
-        angI3_fromU1 = angI3_raw;
-    } else {
-        angI1_fromU1 = angI1_raw;
-        angI2_fromU1 = ((angI2_raw + angU2) % 360 + 360) % 360;
-        angI3_fromU1 = ((angI3_raw + angU3) % 360 + 360) % 360;
-    }
-
-    document.getElementById('u1').value = u1.toFixed(2);
-    document.getElementById('u2').value = u2.toFixed(2);
-    document.getElementById('u3').value = u3.toFixed(2);
-
-    document.getElementById('i1').value = i1.toFixed(2);
-    document.getElementById('i2').value = i2.toFixed(2);
-    document.getElementById('i3').value = i3.toFixed(2);
-
-    document.getElementById('ang_u1_u2').value = angU2.toFixed(1);
-    document.getElementById('ang_u1_u3').value = angU3.toFixed(1);
-
-    document.getElementById('ang_i1').value = angI1_fromU1.toFixed(1);
-    document.getElementById('ang_i2').value = angI2_fromU1.toFixed(1);
-    document.getElementById('ang_i3').value = angI3_fromU1.toFixed(1);
-
-    const serialVal = row[originalHeaders[currentIDX.SERIAL]] || '-';
-    document.getElementById('lblNjehsori').textContent = serialVal;
-
-    azhurnoTopBanner();
-    perditesoManualisht();
-}
-
-function kerkoNjehsorin() {
-    const query = document.getElementById('njehsoriInput').value.trim();
+function searchMeterDirectly(query) {
     if (!query) return;
-    kerkoNgaBanner('njehsori', query);
+    const cleanQ = query.toLowerCase();
+    const foundIdx = filteredMeters.findIndex(m => m.meterNumber.toLowerCase().includes(cleanQ));
+    if (foundIdx !== -1) {
+        selectRecord(foundIdx);
+    } else {
+        alert(`Njehsori me numër "${query}" nuk u gjet në listën e filtruar.`);
+    }
 }
 
-function ndrroRrotullimin() {
-    let u2 = parseFloat(document.getElementById('ang_u1_u2').value);
-    let u3 = parseFloat(document.getElementById('ang_u1_u3').value);
-    document.getElementById('ang_u1_u2').value = u3.toFixed(1);
-    document.getElementById('ang_u1_u3').value = u2.toFixed(1);
-    perditesoManualisht();
+// ==========================================================================
+// SHFAQJA E DETAJEVE NË UI
+// ==========================================================================
+function populateDetails(m) {
+    document.getElementById('metaDistrict').innerText = m.district || '-';
+    document.getElementById('metaMeterInput').value = m.meterNumber || '';
+    document.getElementById('metaShifra').innerText = m.shifra || '-';
+    document.getElementById('metaCustomer').innerText = m.customer || '-';
+    document.getElementById('metaCustomer').title = m.customer || '-';
+    document.getElementById('metaAddress').innerText = m.address || '-';
+    document.getElementById('metaAddress').title = m.address || '-';
+    document.getElementById('metaTS').innerText = m.tsName || '-';
+    document.getElementById('metaTS').title = m.tsName || '-';
+
+    document.getElementById('badgeMeterNumber').innerText = m.meterNumber;
+    const slider = document.getElementById('recordSlider');
+    slider.disabled = false;
+    slider.min = 0;
+    slider.max = filteredMeters.length - 1;
+    slider.value = currentIndex;
+    document.getElementById('currentPositionIndicator').innerText = `${currentIndex + 1} / ${filteredMeters.length}`;
+
+    document.getElementById('valU1').innerText = `${m.u1.toFixed(1)} V`;
+    document.getElementById('valU2').innerText = `${m.u2.toFixed(1)} V`;
+    document.getElementById('valU3').innerText = `${m.u3.toFixed(1)} V`;
+    document.getElementById('angU1').innerText = `${m.angU1.toFixed(1)}°`;
+    document.getElementById('angU2').innerText = `${m.angU2.toFixed(1)}°`;
+    document.getElementById('angU3').innerText = `${m.angU3.toFixed(1)}°`;
+
+    document.getElementById('valI1').innerText = `${m.i1.toFixed(2)} A`;
+    document.getElementById('valI2').innerText = `${m.i2.toFixed(2)} A`;
+    document.getElementById('valI3').innerText = `${m.i3.toFixed(2)} A`;
+    document.getElementById('angI1').innerText = `${m.angI1.toFixed(1)}°`;
+    document.getElementById('angI2').innerText = `${m.angI2.toFixed(1)}°`;
+    document.getElementById('angI3').innerText = `${m.angI3.toFixed(1)}°`;
+
+    document.getElementById('valIn').innerText = `${m.inVal.toFixed(2)} A`;
+    document.getElementById('valCosPhi').innerText = m.cosPhi.toFixed(2);
+
+    document.getElementById('valActivePower').innerText = `${m.pActive.toFixed(1)} kW`;
+    document.getElementById('valReactivePower').innerText = `${m.qReactive.toFixed(1)} kvar`;
+    document.getElementById('valApparentPower').innerText = `${m.sApparent.toFixed(1)} kVA`;
+
+    const dot = document.getElementById('diagStatusDot');
+    const mainText = document.getElementById('diagStatusMain');
+    const issuesList = document.getElementById('diagIssuesList');
+
+    issuesList.innerHTML = '';
+    if (m.diagnosis.status === 'OK') {
+        dot.style.background = '#10b981';
+        mainText.innerText = 'Gjendje e Rregullt';
+        mainText.style.color = '#047857';
+    } else if (m.diagnosis.status === 'WARNING') {
+        dot.style.background = '#f59e0b';
+        mainText.innerText = 'Vërejtje Teknike';
+        mainText.style.color = '#b45309';
+    } else {
+        dot.style.background = '#ef4444';
+        mainText.innerText = 'Gabim / Problem Kritik';
+        mainText.style.color = '#b91c1c';
+    }
+
+    m.diagnosis.issues.forEach(iss => {
+        const li = document.createElement('li');
+        li.innerText = iss.text;
+        if (iss.type === 'ERROR') li.className = 'diag-error';
+        else if (iss.type === 'WARNING') li.className = 'diag-warning';
+        else li.className = 'diag-ok';
+        issuesList.appendChild(li);
+    });
 }
 
-function perditesoManualisht() {
-    vizato();
-    kalkuloFuqine();
-    diagnostikoRrjetin();
+function clearDetails() {
+    document.getElementById('metaDistrict').innerText = '-';
+    document.getElementById('metaMeterInput').value = '';
+    document.getElementById('metaShifra').innerText = '-';
+    document.getElementById('metaCustomer').innerText = '-';
+    document.getElementById('metaAddress').innerText = '-';
+    document.getElementById('metaTS').innerText = '-';
+    document.getElementById('badgeMeterNumber').innerText = '-';
+
+    const slider = document.getElementById('recordSlider');
+    slider.disabled = true;
+    slider.value = 0;
+    document.getElementById('currentPositionIndicator').innerText = '0 / 0';
+
+    ['valU1', 'valU2', 'valU3', 'valI1', 'valI2', 'valI3', 'valIn', 'valCosPhi', 'valActivePower', 'valReactivePower', 'valApparentPower'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = '-';
+    });
+
+    ['angU1', 'angU2', 'angU3', 'angI1', 'angI2', 'angI3'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = '0.0°';
+    });
+
+    document.getElementById('diagStatusDot').style.background = '#94a3b8';
+    document.getElementById('diagStatusMain').innerText = 'Nuk ka të dhëna';
+    document.getElementById('diagStatusMain').style.color = '#1e293b';
+    document.getElementById('diagIssuesList').innerHTML = '<li>Ngarkoni të dhënat për të filluar analizën teknike.</li>';
 }
 
-// DIAGRAMI VEKTORIAL (0° NË TË DJATHTË, CCW, FONTI INTER)
-function vizato() {
-    if (!canvas || !ctx) return;
+// ==========================================================================
+// VIZATIMI I DIAGRAMIT VEKTORIAL SIPAS SPECIFIKIMEVE TË REJA
+// ==========================================================================
 
+// Funksion i sigurt për badge highlight me prapavijë të lehtë të tejdukshme
+function drawHighlightBadge(ctx, text, x, y, textColor, bgColor, borderColor) {
+    ctx.save();
+    ctx.font = 'bold 11px Inter, sans-serif';
+    const textWidth = ctx.measureText(text).width;
+    const paddingX = 6;
+    const paddingY = 3;
+    const badgeW = textWidth + paddingX * 2;
+    const badgeH = 18;
+    const bx = x - badgeW / 2;
+    const by = y - badgeH / 2;
+    const radius = 4;
+
+    // Kuti e rrumbullakosur e sigurt pa ctx.roundRect
+    ctx.beginPath();
+    ctx.moveTo(bx + radius, by);
+    ctx.lineTo(bx + badgeW - radius, by);
+    ctx.quadraticCurveTo(bx + badgeW, by, bx + badgeW, by + radius);
+    ctx.lineTo(bx + badgeW, by + badgeH - radius);
+    ctx.quadraticCurveTo(bx + badgeW, by + badgeH, bx + badgeW - radius, by + badgeH);
+    ctx.lineTo(bx + radius, by + badgeH);
+    ctx.quadraticCurveTo(bx, by + badgeH, bx, by + badgeH - radius);
+    ctx.lineTo(bx, by + radius);
+    ctx.quadraticCurveTo(bx, by, bx + radius, by);
+    ctx.closePath();
+
+    // Prapavijë e lehtë e tejdukshme
+    ctx.fillStyle = bgColor;
+    ctx.fill();
+
+    // Kornizë e lehtë
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    // Teksti
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + 0.5);
+    ctx.restore();
+}
+
+function drawEmptyCanvas() {
+    const canvas = document.getElementById('vectorCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
-    const radius = Math.min(cx, cy) - 38;
+    const maxRadius = 195;
 
+    // 1. Vija radiale shumë shumë të holla çdo 20° (vërehen tepër pak)
     ctx.save();
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * 0.5, 0, 2 * Math.PI);
-    ctx.stroke();
-
-    for (let deg = 0; deg < 360; deg += 10) {
+    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
+    for (let deg = 0; deg < 360; deg += 20) {
+        if (deg % 90 === 0) continue; // Boshtet x=0 dhe y=0 vizatohen të theksuara veçmas
         const rad = (deg * Math.PI) / 180;
-        const isMajor = (deg % 30 === 0);
-        const tickLen = isMajor ? 6 : 3;
-
-        const x1 = cx + (radius - tickLen) * Math.cos(rad);
-        const y1 = cy - (radius - tickLen) * Math.sin(rad);
-        const x2 = cx + radius * Math.cos(rad);
-        const y2 = cy - radius * Math.sin(rad);
-
         ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.strokeStyle = isMajor ? '#94a3b8' : '#cbd5e1';
-        ctx.lineWidth = 1;
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + maxRadius * Math.cos(rad), cy - maxRadius * Math.sin(rad));
         ctx.stroke();
-
-        const labelR = radius + 14;
-        const lx = cx + labelR * Math.cos(rad);
-        const ly = cy - labelR * Math.sin(rad);
-
-        ctx.font = "9px 'Inter', sans-serif";
-        ctx.fillStyle = '#94a3b8';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(deg.toString(), lx, ly);
     }
     ctx.restore();
 
-    const u1Val = Math.abs(parseFloat(document.getElementById('u1').value) || 0);
-    const u2Val = Math.abs(parseFloat(document.getElementById('u2').value) || 0);
-    const u3Val = Math.abs(parseFloat(document.getElementById('u3').value) || 0);
+    // 2. Rrathtë koncentrikë standardë
+    ctx.strokeStyle = '#f1f5f9';
+    ctx.lineWidth = 1.1;
+    [50, 100, 150, maxRadius].forEach((r, idx) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+        ctx.strokeStyle = idx === 3 ? '#cbd5e1' : '#e2e8f0';
+        ctx.stroke();
+    });
 
-    const i1Val = Math.abs(parseFloat(document.getElementById('i1').value) || 0);
-    const i2Val = Math.abs(parseFloat(document.getElementById('i2').value) || 0);
-    const i3Val = Math.abs(parseFloat(document.getElementById('i3').value) || 0);
+    // 3. Boshtet x=0 dhe y=0 pak më të theksuara (jo shumë shumë të trasha)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - maxRadius, cy);
+    ctx.lineTo(cx + maxRadius, cy);
+    ctx.moveTo(cx, cy - maxRadius);
+    ctx.lineTo(cx, cy + maxRadius);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.restore();
 
-    const angU1U2 = parseFloat(document.getElementById('ang_u1_u2').value) || 120;
-    const angU1U3 = parseFloat(document.getElementById('ang_u1_u3').value) || 240;
+    // 4. Shkallët e këndeve
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
-    const angI1 = parseFloat(document.getElementById('ang_i1').value) || 0;
-    const angI2 = parseFloat(document.getElementById('ang_i2').value) || 0;
-    const angI3 = parseFloat(document.getElementById('ang_i3').value) || 0;
+    for (let deg = 0; deg < 360; deg += 30) {
+        const rad = (deg * Math.PI) / 180;
+        const tx = cx + (maxRadius + 15) * Math.cos(rad);
+        const ty = cy - (maxRadius + 15) * Math.sin(rad);
+        ctx.fillText(`${deg}°`, tx, ty);
+    }
+}
 
-    const angU1 = 0;
-    const angU2 = angU1U2;
-    const angU3 = angU1U3;
+function drawVectorDiagram(m) {
+    const canvas = document.getElementById('vectorCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
 
-    const rU = radius * 0.76;
-    const rI = radius * 0.60;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const maxRadius = 195;
 
-    function vizatoVektor(angleDeg, length, color, lineWidth, labelText) {
-        const rad = (angleDeg * Math.PI) / 180;
-        const x = cx + length * Math.cos(rad);
-        const y = cy - length * Math.sin(rad);
+    // 1. Vija radiale shumë shumë të holla çdo 20° (vërehen tepër pak)
+    ctx.save();
+    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
+    for (let deg = 0; deg < 360; deg += 20) {
+        if (deg % 90 === 0) continue; // Boshtet x=0 dhe y=0 vizatohen veç
+        const rad = (deg * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + maxRadius * Math.cos(rad), cy - maxRadius * Math.sin(rad));
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Rrathtë koncentrikë
+    [50, 100, 150, maxRadius].forEach((r, idx) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+        ctx.strokeStyle = idx === 3 ? '#cbd5e1' : '#f1f5f9';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+    });
+
+    // 3. Boshtet x=0 dhe y=0 pak më të theksuara (jo shumë shumë të trasha)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - maxRadius, cy);
+    ctx.lineTo(cx + maxRadius, cy);
+    ctx.moveTo(cx, cy - maxRadius);
+    ctx.lineTo(cx, cy + maxRadius);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Shënimi i gradëve
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let deg = 0; deg < 360; deg += 30) {
+        const rad = (deg * Math.PI) / 180;
+        const tx = cx + (maxRadius + 15) * Math.cos(rad);
+        const ty = cy - (maxRadius + 15) * Math.sin(rad);
+        ctx.fillText(`${deg}°`, tx, ty);
+    }
+
+    // 5. Shkallëzimi i vektorëve
+    const maxVoltage = Math.max(m.u1, m.u2, m.u3, 240);
+    const maxCurrent = Math.max(m.i1, m.i2, m.i3, m.inVal, 5);
+
+    function getVoltageLen(v) {
+        return (v / maxVoltage) * (maxRadius - 20);
+    }
+
+    function getCurrentLen(i) {
+        return (i / maxCurrent) * (maxRadius - 28);
+    }
+
+    // Funksion ndihmës për vizatimin e vektorit me shigjetë
+    function drawArrow(angDeg, length, color, isDashed = false) {
+        const rad = (angDeg * Math.PI) / 180;
+        const ex = cx + length * Math.cos(rad);
+        const ey = cy - length * Math.sin(rad);
 
         ctx.save();
         ctx.beginPath();
+        if (isDashed) ctx.setLineDash([5, 3]);
         ctx.moveTo(cx, cy);
-        ctx.lineTo(x, y);
+        ctx.lineTo(ex, ey);
         ctx.strokeStyle = color;
-        ctx.lineWidth = lineWidth;
+        ctx.lineWidth = 2.2;
         ctx.stroke();
+        ctx.restore();
 
-        const arrowAngle = Math.atan2(y - cy, x - cx);
+        // Koka e shigjetës
         const headLen = 9;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - headLen * Math.cos(arrowAngle - Math.PI / 6), y - headLen * Math.sin(arrowAngle - Math.PI / 6));
-        ctx.lineTo(x - headLen * Math.cos(arrowAngle + Math.PI / 6), y - headLen * Math.sin(arrowAngle + Math.PI / 6));
-        ctx.closePath();
+        const arrowAngle = Math.atan2(cy - ey, ex - cx);
         ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(
+            ex - headLen * Math.cos(arrowAngle - Math.PI / 7),
+            ey + headLen * Math.sin(arrowAngle - Math.PI / 7)
+        );
+        ctx.lineTo(
+            ex - headLen * Math.cos(arrowAngle + Math.PI / 7),
+            ey + headLen * Math.sin(arrowAngle + Math.PI / 7)
+        );
+        ctx.closePath();
         ctx.fill();
 
-        if (labelText) {
-            const labelOffset = 18;
-            const tx = x + labelOffset * Math.cos(rad);
-            const ty = y - labelOffset * Math.sin(rad);
-            ctx.font = "bold 11px 'Inter', sans-serif";
-            ctx.fillStyle = color;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(labelText, tx, ty);
-        }
-        ctx.restore();
+        return { ex, ey, rad };
     }
 
-    if (u1Val > 0) vizatoVektor(angU1, rU, '#2563eb', 2.2, `U1=${u1Val.toFixed(2)}V`);
-    if (u2Val > 0) vizatoVektor(angU2, rU, '#2563eb', 2.2, `U2=${u2Val.toFixed(2)}V`);
-    if (u3Val > 0) vizatoVektor(angU3, rU, '#2563eb', 2.2, `U3=${u3Val.toFixed(2)}V`);
-
-    if (i1Val > 0) vizatoVektor(angI1, rI, '#dc2626', 2.2, `I1=${i1Val.toFixed(2)}A`);
-    if (i2Val > 0) vizatoVektor(angI2, rI, '#dc2626', 2.2, `I2=${i2Val.toFixed(2)}A`);
-    if (i3Val > 0) vizatoVektor(angI3, rI, '#dc2626', 2.2, `I3=${i3Val.toFixed(2)}A`);
-}
-
-function kalkuloFuqine() {
-    const u1 = Math.abs(parseFloat(document.getElementById('u1').value) || 0);
-    const u2 = Math.abs(parseFloat(document.getElementById('u2').value) || 0);
-    const u3 = Math.abs(parseFloat(document.getElementById('u3').value) || 0);
-
-    const i1 = Math.abs(parseFloat(document.getElementById('i1').value) || 0);
-    const i2 = Math.abs(parseFloat(document.getElementById('i2').value) || 0);
-    const i3 = Math.abs(parseFloat(document.getElementById('i3').value) || 0);
-
-    const angU2 = parseFloat(document.getElementById('ang_u1_u2').value) || 120;
-    const angU3 = parseFloat(document.getElementById('ang_u1_u3').value) || 240;
-
-    const angI1 = parseFloat(document.getElementById('ang_i1').value) || 0;
-    const angI2 = parseFloat(document.getElementById('ang_i2').value) || 0;
-    const angI3 = parseFloat(document.getElementById('ang_i3').value) || 0;
-
-    const phi1 = getRelativeAngle(angI1, 0);
-    const phi2 = getRelativeAngle(angI2, angU2);
-    const phi3 = getRelativeAngle(angI3, angU3);
-
-    const p1 = u1 * i1 * Math.cos(phi1 * Math.PI / 180);
-    const p2 = u2 * i2 * Math.cos(phi2 * Math.PI / 180);
-    const p3 = u3 * i3 * Math.cos(phi3 * Math.PI / 180);
-    const pTot = (p1 + p2 + p3) / 1000;
-
-    const q1 = u1 * i1 * Math.sin(phi1 * Math.PI / 180);
-    const q2 = u2 * i2 * Math.sin(phi2 * Math.PI / 180);
-    const q3 = u3 * i3 * Math.sin(phi3 * Math.PI / 180);
-    const qTot = (q1 + q2 + q3) / 1000;
-
-    const sTot = Math.sqrt(pTot * pTot + qTot * qTot);
-    const pf = sTot > 0.001 ? Math.abs(pTot / sTot) : 1.0;
-
-    document.getElementById('val_p').textContent = `${pTot.toFixed(2)} kW`;
-    document.getElementById('val_q').textContent = `${qTot.toFixed(2)} kvar`;
-    document.getElementById('val_s').textContent = `${sTot.toFixed(2)} kVA`;
-    document.getElementById('val_pf').textContent = pf.toFixed(3);
-}
-
-function diagnostikoRrjetin() {
-    const list = document.getElementById('alertsList');
-    list.innerHTML = '';
-    pdfDiagnostics = [];
-
-    const u1 = Math.abs(parseFloat(document.getElementById('u1').value) || 0);
-    const u2 = Math.abs(parseFloat(document.getElementById('u2').value) || 0);
-    const u3 = Math.abs(parseFloat(document.getElementById('u3').value) || 0);
-
-    const i1 = Math.abs(parseFloat(document.getElementById('i1').value) || 0);
-    const i2 = Math.abs(parseFloat(document.getElementById('i2').value) || 0);
-    const i3 = Math.abs(parseFloat(document.getElementById('i3').value) || 0);
-
-    const angU2 = parseFloat(document.getElementById('ang_u1_u2').value) || 120;
-    const angU3 = parseFloat(document.getElementById('ang_u1_u3').value) || 240;
-
-    const angI1 = parseFloat(document.getElementById('ang_i1').value) || 0;
-    const angI2 = parseFloat(document.getElementById('ang_i2').value) || 0;
-    const angI3 = parseFloat(document.getElementById('ang_i3').value) || 0;
-
-    const phi1 = getRelativeAngle(angI1, 0);
-    const phi2 = getRelativeAngle(angI2, angU2);
-    const phi3 = getRelativeAngle(angI3, angU3);
-
-    const addAlert = (type, title, msg) => {
-        const div = document.createElement('div');
-        div.className = `alert-box alert-${type}`;
-        const icon = type === 'ok' ? '✓' : type === 'warn' ? '⚠' : '✖';
-        div.innerHTML = `<span class="icon">${icon}</span><div class="alert-content"><strong>${title}</strong><p>${msg}</p></div>`;
-        list.appendChild(div);
-        pdfDiagnostics.push({ type, icon, title, msg });
-    };
-
-    const maxU = Math.max(u1, u2, u3);
-    const minU = Math.min(u1, u2, u3);
-    const dallimiU = maxU - minU;
-
-    if (dallimiU > 15.0) {
-        addAlert('error', 'HIGH VOLTAGE UNBALANCE', `Asimetri e lartë tensioni (dallimi: ${dallimiU.toFixed(2)}V).`);
-    } else if (dallimiU >= 5.0) {
-        addAlert('warn', 'VOLTAGE ASYMMETRY', `Dallim i lehtë tensioni (dallimi: ${dallimiU.toFixed(2)}V).`);
-    } else {
-        addAlert('ok', 'VOLTAGE SYMMETRY', `Tensionet e balancuara (dallimi: ${dallimiU.toFixed(2)}V).`);
+    // 6. Vizatimi i Tensioneve (me Highlight Badge të tejdukshëm)
+    // U1
+    if (m.u1 > 0) {
+        const p = drawArrow(m.angU1, getVoltageLen(m.u1), '#ef4444', false);
+        const lx = Math.max(30, Math.min(canvas.width - 30, p.ex + 20 * Math.cos(p.rad)));
+        const ly = Math.max(16, Math.min(canvas.height - 16, p.ey - 20 * Math.sin(p.rad)));
+        drawHighlightBadge(ctx, `U1 (${m.u1.toFixed(0)}V)`, lx, ly, '#b91c1c', 'rgba(254, 242, 242, 0.88)', 'rgba(239, 68, 68, 0.35)');
     }
 
-    const fazat = [
-        { name: 'L1', i: i1, phi: phi1 },
-        { name: 'L2', i: i2, phi: phi2 },
-        { name: 'L3', i: i3, phi: phi3 }
-    ];
-
-    fazat.forEach(f => {
-        if (f.i < 0.1) {
-            addAlert('warn', `NO CURRENT (${f.name})`, `Rryma shumë e vogël (${f.i.toFixed(2)}A) për matje të saktë këndi.`);
-        } else {
-            if (Math.abs(f.phi) > 90) {
-                addAlert('error', `CT REVERSED (${f.name})`, `Këndi ${f.phi.toFixed(1)}° tregon se rryma po kthehet mbrapsht!`);
-            }
-            const pf = Math.cos(f.phi * Math.PI / 180);
-            if (pf < 0.7) {
-                addAlert('error', `LOW POWER FACTOR (${f.name})`, `Faktori i fuqisë shumë i ulët: ${pf.toFixed(2)}`);
-            } else if (pf < 0.9) {
-                addAlert('warn', `SUB-OPTIMAL PF (${f.name})`, `Faktori i fuqisë nën normalen: ${pf.toFixed(2)}`);
-            } else {
-                addAlert('ok', `COSΦ (${f.name})`, `Faktori i fuqisë normal: ${pf.toFixed(2)}`);
-            }
-        }
-    });
-
-    const maxI = Math.max(i1, i2, i3);
-    const minI = Math.min(i1, i2, i3);
-    const dallimiI = maxI - minI;
-
-    if (maxI > 0.1) {
-        if (dallimiI > 5.0) {
-            addAlert('error', 'HEAVY CURRENT UNBALANCE', `Ngarkesë shumë e pabalancuar (dallimi: ${dallimiI.toFixed(2)}A).`);
-        } else if (dallimiI >= 1.0) {
-            addAlert('warn', 'DISBALANCED CURRENT', `Dallimi mes fazave: ${dallimiI.toFixed(2)}A.`);
-        } else {
-            addAlert('ok', 'CURRENT SYMMETRY', `Rrymat janë simetrike (dallimi: ${dallimiI.toFixed(2)}A).`);
-        }
-    }
-}
-
-function shkarkoPDF() {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF('p', 'mm', 'a4');
-
-    doc.setFillColor(30, 41, 59);
-    doc.rect(0, 0, 210, 24, 'F');
-
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(14);
-    doc.setFont('helvetica', 'bold');
-    doc.text('RAPORT I MATJEVE ELEKTRIKE DHE DIAGNOSTIKIMIT', 14, 11);
-
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(203, 213, 225);
-    doc.text('Sistemi i Analizës Vektoriale - Landis+Gyr', 14, 18);
-    doc.text(`Data: ${new Date().toLocaleString('sq-AL')}`, 145, 18);
-
-    let y = 32;
-
-    const serial = document.getElementById('b_njehsori').value || '-';
-    const kons = document.getElementById('b_konsumatori').value || '-';
-    const dist = document.getElementById('b_distrikti').value || '-';
-    const ts = document.getElementById('b_ts').value || '-';
-
-    doc.setFontSize(10);
-    doc.setTextColor(15, 23, 42);
-    doc.setFont('helvetica', 'bold');
-    doc.text('TË DHËNAT E NJEHSORIT DHE KONSUMATORIT:', 14, y);
-    y += 6;
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.text(`Tipi: LG`, 14, y);
-    doc.text(`Njehsori: ${serial}`, 55, y);
-    doc.text(`Distrikti: ${dist}`, 120, y);
-    y += 5;
-    doc.text(`Konsumatori: ${kons}`, 14, y);
-    doc.text(`Trafostacioni: ${ts}`, 120, y);
-    y += 8;
-
-    doc.setFillColor(241, 245, 249);
-    doc.rect(14, y, 182, 7, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.text('Parametri', 20, y + 5);
-    doc.text('Faza L1', 70, y + 5);
-    doc.text('Faza L2', 115, y + 5);
-    doc.text('Faza L3', 160, y + 5);
-    y += 7;
-
-    const u1 = document.getElementById('u1').value;
-    const u2 = document.getElementById('u2').value;
-    const u3 = document.getElementById('u3').value;
-
-    const i1 = document.getElementById('i1').value;
-    const i2 = document.getElementById('i2').value;
-    const i3 = document.getElementById('i3').value;
-
-    const angI1 = document.getElementById('ang_i1').value;
-    const angI2 = document.getElementById('ang_i2').value;
-    const angI3 = document.getElementById('ang_i3').value;
-
-    doc.setFont('helvetica', 'normal');
-    doc.text('Tensioni [V]:', 20, y + 5);
-    doc.text(u1, 70, y + 5);
-    doc.text(u2, 115, y + 5);
-    doc.text(u3, 160, y + 5);
-    y += 6;
-
-    doc.text('Rryma [A]:', 20, y + 5);
-    doc.text(i1, 70, y + 5);
-    doc.text(i2, 115, y + 5);
-    doc.text(i3, 160, y + 5);
-    y += 6;
-
-    doc.text('Këndi ndaj U1 [°]:', 20, y + 5);
-    doc.text(angI1, 70, y + 5);
-    doc.text(angI2, 115, y + 5);
-    doc.text(angI3, 160, y + 5);
-    y += 10;
-
-    if (canvas) {
-        const imgData = canvas.toDataURL('image/png');
-        doc.addImage(imgData, 'PNG', 55, y, 100, 100);
-        y += 106;
+    // U2
+    if (m.u2 > 0) {
+        const p = drawArrow(m.angU2, getVoltageLen(m.u2), '#16a34a', false);
+        const lx = Math.max(30, Math.min(canvas.width - 30, p.ex + 20 * Math.cos(p.rad)));
+        const ly = Math.max(16, Math.min(canvas.height - 16, p.ey - 20 * Math.sin(p.rad)));
+        drawHighlightBadge(ctx, `U2 (${m.u2.toFixed(0)}V)`, lx, ly, '#15803d', 'rgba(240, 253, 244, 0.88)', 'rgba(22, 163, 74, 0.35)');
     }
 
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.text('REZULTATI I DIAGNOSTIKIMIT TË RRJETIT:', 14, y);
-    y += 6;
+    // U3
+    if (m.u3 > 0) {
+        const p = drawArrow(m.angU3, getVoltageLen(m.u3), '#2563eb', false);
+        const lx = Math.max(30, Math.min(canvas.width - 30, p.ex + 20 * Math.cos(p.rad)));
+        const ly = Math.max(16, Math.min(canvas.height - 16, p.ey - 20 * Math.sin(p.rad)));
+        drawHighlightBadge(ctx, `U3 (${m.u3.toFixed(0)}V)`, lx, ly, '#1d4ed8', 'rgba(239, 246, 255, 0.88)', 'rgba(37, 99, 235, 0.35)');
+    }
 
-    doc.setFontSize(8.5);
-    pdfDiagnostics.forEach(d => {
-        if (y > 280) {
-            doc.addPage();
-            y = 20;
-        }
-        if (d.type === 'error') doc.setTextColor(185, 28, 28);
-        else if (d.type === 'warn') doc.setTextColor(180, 83, 9);
-        else doc.setTextColor(21, 128, 61);
+    // 7. Vizatimi i Rrymave (me Highlight Badge të tejdukshëm)
+    // I1
+    if (m.i1 > 0.05) {
+        const p = drawArrow(m.angI1, getCurrentLen(m.i1), '#dc2626', true);
+        const lx = Math.max(30, Math.min(canvas.width - 30, p.ex + 18 * Math.cos(p.rad)));
+        const ly = Math.max(16, Math.min(canvas.height - 16, p.ey - 18 * Math.sin(p.rad)));
+        drawHighlightBadge(ctx, `I1 (${m.i1.toFixed(1)}A)`, lx, ly, '#991b1b', 'rgba(254, 242, 242, 0.88)', 'rgba(220, 38, 38, 0.35)');
+    }
 
-        doc.setFont('helvetica', 'bold');
-        doc.text(`${d.icon} ${d.title}:`, 16, y);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(30, 41, 59);
-        doc.text(d.msg, 65, y);
-        y += 5;
-    });
+    // I2
+    if (m.i2 > 0.05) {
+        const p = drawArrow(m.angI2, getCurrentLen(m.i2), '#15803d', true);
+        const lx = Math.max(30, Math.min(canvas.width - 30, p.ex + 18 * Math.cos(p.rad)));
+        const ly = Math.max(16, Math.min(canvas.height - 16, p.ey - 18 * Math.sin(p.rad)));
+        drawHighlightBadge(ctx, `I2 (${m.i2.toFixed(1)}A)`, lx, ly, '#166534', 'rgba(240, 253, 244, 0.88)', 'rgba(21, 128, 61, 0.35)');
+    }
 
-    doc.save(`Raport_${serial}_${new Date().toISOString().slice(0, 10)}.pdf`);
+    // I3
+    if (m.i3 > 0.05) {
+        const p = drawArrow(m.angI3, getCurrentLen(m.i3), '#1d4ed8', true);
+        const lx = Math.max(30, Math.min(canvas.width - 30, p.ex + 18 * Math.cos(p.rad)));
+        const ly = Math.max(16, Math.min(canvas.height - 16, p.ey - 18 * Math.sin(p.rad)));
+        drawHighlightBadge(ctx, `I3 (${m.i3.toFixed(1)}A)`, lx, ly, '#1e40af', 'rgba(239, 246, 255, 0.88)', 'rgba(29, 78, 216, 0.35)');
+    }
+
+    // Pika qendrore
+    ctx.beginPath();
+    ctx.arc(cx, cy, 3.5, 0, 2 * Math.PI);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
 }
 
-function eksportoExcelRaport() {
-    if (!excelData || excelData.length === 0) {
-        alert("Nuk ka të dhëna për eksportim!");
+// ==========================================================================
+// EKSPORTI NË PDF
+// ==========================================================================
+function exportToPDF() {
+    if (filteredMeters.length === 0 || !filteredMeters[currentIndex]) {
+        alert("Nuk ka të dhëna për të eksportuar.");
         return;
     }
 
-    const exportRows = excelData.map((row, idx) => {
-        const copy = { ...row };
-        copy['Statusi_Analizuar'] = (rowStatuses[idx] || 'OK').toUpperCase();
-        copy['Diagnostikimi'] = rowDiagnostics[idx] || '';
-        return copy;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p', 'mm', 'a4');
+    const m = filteredMeters[currentIndex];
+
+    doc.setFillColor(2, 132, 199);
+    doc.rect(0, 0, 210, 20, 'F');
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(255, 255, 255);
+    doc.text("RAPORTI I DIAGNOZËS VEKTORIALE - LANDIS+GYR", 14, 13);
+
+    doc.setFontSize(9);
+    doc.text(`Data: ${new Date().toLocaleDateString('sq-AL')}`, 170, 13);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(30, 41, 59);
+
+    let startY = 28;
+    const leftX = 14;
+    const midX = 80;
+    const rightX = 145;
+
+    doc.setFont("helvetica", "bold");
+    doc.text("DISTRIKTI:", leftX, startY);
+    doc.text("KONSUMATORI:", midX, startY);
+    doc.text("NJEHSORI:", rightX, startY);
+
+    doc.setFont("helvetica", "normal");
+    doc.text(String(m.district || '-'), leftX, startY + 5);
+    doc.text(String(m.customer || '-'), midX, startY + 5);
+    doc.text(String(m.meterNumber || '-'), rightX, startY + 5);
+
+    startY += 12;
+    doc.setFont("helvetica", "bold");
+    doc.text("SHIFRA KONS.:", leftX, startY);
+    doc.text("ADRESA / TS:", midX, startY);
+    doc.text("KONSTANTA / GR.:", rightX, startY);
+
+    doc.setFont("helvetica", "normal");
+    doc.text(String(m.shifra || '-'), leftX, startY + 5);
+    doc.text(`${m.address || '-'} / ${m.tsName || '-'}`, midX, startY + 5);
+    doc.text(`${m.constant || '-'} / ${m.tarifGroup || '-'}`, rightX, startY + 5);
+
+    const canvas = document.getElementById('vectorCanvas');
+    if (canvas) {
+        const imgData = canvas.toDataURL("image/png");
+        doc.addImage(imgData, 'PNG', 45, 52, 120, 105);
+    }
+
+    startY = 164;
+    doc.setFillColor(241, 245, 249);
+    doc.rect(14, startY, 182, 38, 'F');
+    doc.setDrawColor(203, 213, 225);
+    doc.rect(14, startY, 182, 38, 'S');
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(15, 23, 42);
+    doc.text("VLERAT E MATURA ELEKTRIKE", 18, startY + 6);
+
+    doc.setFontSize(8.5);
+    doc.text(`U1: ${m.u1.toFixed(1)} V  (${m.angU1.toFixed(1)}°)`, 18, startY + 14);
+    doc.text(`U2: ${m.u2.toFixed(1)} V  (${m.angU2.toFixed(1)}°)`, 80, startY + 14);
+    doc.text(`U3: ${m.u3.toFixed(1)} V  (${m.angU3.toFixed(1)}°)`, 142, startY + 14);
+
+    doc.text(`I1: ${m.i1.toFixed(2)} A  (${m.angI1.toFixed(1)}°)`, 18, startY + 22);
+    doc.text(`I2: ${m.i2.toFixed(2)} A  (${m.angI2.toFixed(1)}°)`, 80, startY + 22);
+    doc.text(`I3: ${m.i3.toFixed(2)} A  (${m.angI3.toFixed(1)}°)`, 142, startY + 22);
+
+    doc.text(`In: ${m.inVal.toFixed(2)} A`, 18, startY + 30);
+    doc.text(`cos φ: ${m.cosPhi.toFixed(2)}`, 65, startY + 30);
+    doc.text(`P: ${m.pActive.toFixed(1)} kW`, 110, startY + 30);
+    doc.text(`Q: ${m.qReactive.toFixed(1)} kvar`, 150, startY + 30);
+
+    startY = 208;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.text("DIAGNOZA AUTOMATIKE DHE REKOMANDIMET", 14, startY);
+
+    startY += 5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+
+    m.diagnosis.issues.forEach(iss => {
+        if (iss.type === 'ERROR') doc.setTextColor(220, 38, 38);
+        else if (iss.type === 'WARNING') doc.setTextColor(180, 83, 9);
+        else doc.setTextColor(21, 128, 61);
+
+        doc.text(`•  ${iss.text}`, 16, startY);
+        startY += 5;
     });
 
-    const ws = XLSX.utils.json_to_sheet(exportRows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Analiza_Matjeve");
-    XLSX.writeFile(wb, `Analiza_Matjeve_LG_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    doc.save(`Raport_LG_${m.meterNumber}.pdf`);
+}
+
+// ==========================================================================
+// EKSPORTI NË EXCEL
+// ==========================================================================
+function exportToExcel() {
+    if (filteredMeters.length === 0) {
+        alert("Nuk ka të dhëna për të eksportuar.");
+        return;
+    }
+
+    const exportRows = filteredMeters.map((m, idx) => ({
+        "Nr.": idx + 1,
+        "Distrikti": m.district,
+        "Njehsori": m.meterNumber,
+        "Shifra": m.shifra,
+        "Konsumatori": m.customer,
+        "Adresa": m.address,
+        "Trafo Stacioni": m.tsName,
+        "Gr. Tarifor": m.tarifGroup,
+        "Konstanta": m.constant,
+        "U1 (V)": m.u1,
+        "Këndi U1 (°)": m.angU1,
+        "U2 (V)": m.u2,
+        "Këndi U2 (°)": m.angU2,
+        "U3 (V)": m.u3,
+        "Këndi U3 (°)": m.angU3,
+        "I1 (A)": m.i1,
+        "Këndi I1 (°)": m.angI1,
+        "I2 (A)": m.i2,
+        "Këndi I2 (°)": m.angI2,
+        "I3 (A)": m.i3,
+        "Këndi I3 (°)": m.angI3,
+        "In (A)": m.inVal,
+        "cos φ": m.cosPhi,
+        "P (kW)": m.pActive,
+        "Q (kvar)": m.qReactive,
+        "S (kVA)": m.sApparent,
+        "Statusi": m.diagnosis.status,
+        "Diagnoza": m.diagnosis.issues.map(i => i.text).join(' | ')
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(exportRows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Njehsorët");
+
+    XLSX.writeFile(workbook, `Analiza_Njehsorëve_LG_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
