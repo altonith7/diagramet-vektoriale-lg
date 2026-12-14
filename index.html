@@ -4,7 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Diagramet Vektoriale - Filter Edition</title>
-    <link rel="stylesheet" href="style.css">
+    <!-- GOOGLE FONT INTER (PËR TË PARANDALUAR TIMES NEW ROMAN) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=3.1">
     <!-- SheetJS për leximin e Excel-it -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <!-- jsPDF për gjenerimin e PDF-it -->
@@ -12,7 +16,7 @@
 </head>
 <body>
 
-    <!-- TOP BANNER (ME FILTRA PËR GRUPIN DHE KONSTANTËN + NAVIGIM NJEHSORËSH) -->
+    <!-- TOP BANNER (ME DIZAJNIN E ERRËT DHE FILTRA DROPDOWN) -->
     <div class="top-banner-wrapper" id="topBanner">
         <div class="top-banner">
             
@@ -28,7 +32,7 @@
                 <input type="text" class="banner-input" id="b_distrikti" value="-" title="Kliko për të kërkuar Distriktin (Enter)" data-field="distrikti">
             </div>
 
-            <!-- NJEHSORI (ME BUTONA ◄ ► PËR KALIM TË SHPEJTË Brenda Filtrave) -->
+            <!-- NJEHSORI ME BUTONA NAVIGIMI ◄ ► -->
             <div class="banner-item banner-item-meter">
                 <span class="banner-lbl">NJEHSORI</span>
                 <div class="banner-meter-control">
@@ -62,15 +66,15 @@
                 <input type="text" class="banner-input" id="b_ts" value="-" title="Kërko Trafostacionin (Enter)" data-field="ts">
             </div>
 
-            <!-- GR. TARIFOR (FILTER DROPDOWN) -->
+            <!-- GR. TARIFOR (DROPDOWN FILTER) -->
             <div class="banner-item">
                 <span class="banner-lbl">GR. TARIFOR</span>
-                <select class="banner-select" id="b_grupi_select" onchange="filtriBannerNdryshoi()" title="Filtro sipas Grupit Tarifor">
+                <select class="banner-select" id="b_grupi_select" onchange="filtriBannerNdryshoi()" title="Filtro sipas Grupit">
                     <option value="ALL">- Të gjitha -</option>
                 </select>
             </div>
 
-            <!-- KONSTANTA (FILTER DROPDOWN) -->
+            <!-- KONSTANTA (DROPDOWN FILTER) -->
             <div class="banner-item">
                 <span class="banner-lbl">KONSTANTA</span>
                 <select class="banner-select" id="b_konstanta_select" onchange="filtriBannerNdryshoi()" title="Filtro sipas Konstantës">
@@ -200,12 +204,12 @@
             <button class="btn btn-block btn-primary" onclick="perditesoManualisht()">Përditëso Grafikun</button>
         </div>
 
-        <!-- KOLONA NE MES: Diagrami Vektorial + Numri i Qartë i Njehsorit -->
+        <!-- KOLONA NE MES: Numri i Njehsorit + Diagrami Vektorial -->
         <div class="panel canvas-panel">
             
-            <!-- HAPËSIRA E RE ME NUMRIN E THEKSUAR TË NJEHSORIT -->
+            <!-- HAPËSIRA E RE DHE E QARTË MBI DIAGRAM -->
             <div class="canvas-meter-badge">
-                <span class="cmb-title">NJEHSORI AKTUAL:</span>
+                <span class="cmb-title">⚡ NJEHSORI AKTUAL:</span>
                 <span class="cmb-value" id="badgeMeterNumber">-</span>
             </div>
 
