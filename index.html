@@ -12,45 +12,72 @@
 </head>
 <body>
 
-    <!-- TOP BANNER (ME DIZAJNIN ORIGJINAL DHE SEARCHABLE) -->
+    <!-- TOP BANNER (ME FILTRA PËR GRUPIN DHE KONSTANTËN + NAVIGIM NJEHSORËSH) -->
     <div class="top-banner-wrapper" id="topBanner">
         <div class="top-banner">
+            
+            <!-- TIPI -->
             <div class="banner-item">
                 <span class="banner-lbl">TIPI</span>
-                <input type="text" class="banner-val banner-val-static" value="LG" readonly>
+                <span class="banner-val-txt">LG</span>
             </div>
+
+            <!-- DISTRIKTI -->
             <div class="banner-item">
                 <span class="banner-lbl">DISTRIKTI</span>
-                <input type="text" class="banner-val" id="b_distrikti" value="-" title="Kliko për të kërkuar (Enter)" data-field="distrikti">
+                <input type="text" class="banner-input" id="b_distrikti" value="-" title="Kliko për të kërkuar Distriktin (Enter)" data-field="distrikti">
             </div>
-            <div class="banner-item">
+
+            <!-- NJEHSORI (ME BUTONA ◄ ► PËR KALIM TË SHPEJTË Brenda Filtrave) -->
+            <div class="banner-item banner-item-meter">
                 <span class="banner-lbl">NJEHSORI</span>
-                <input type="text" class="banner-val" id="b_njehsori" value="-" title="Kërko me numër njehsori (Enter)" data-field="njehsori">
+                <div class="banner-meter-control">
+                    <button class="b-nav-btn" onclick="prevRow()" title="Njehsori paraprak">◄</button>
+                    <input type="text" class="banner-input banner-meter-input" id="b_njehsori" value="-" title="Kërko njehsor me numër (Enter)" data-field="njehsori">
+                    <button class="b-nav-btn" onclick="nextRow()" title="Njehsori pasues">►</button>
+                </div>
             </div>
+
+            <!-- SHIFRA KONS. -->
             <div class="banner-item">
                 <span class="banner-lbl">SHIFRA KONS.</span>
-                <input type="text" class="banner-val" id="b_shifra" value="-" title="Kërko me shifër (Enter)" data-field="shifra">
+                <input type="text" class="banner-input" id="b_shifra" value="-" title="Kërko me Shifër (Enter)" data-field="shifra">
             </div>
-            <div class="banner-item item-konsumatori">
+
+            <!-- KONSUMATORI -->
+            <div class="banner-item banner-grow-lg">
                 <span class="banner-lbl">KONSUMATORI</span>
-                <input type="text" class="banner-val" id="b_konsumatori" value="-" title="Kërko me konsumator (Enter)" data-field="konsumatori">
+                <input type="text" class="banner-input" id="b_konsumatori" value="-" title="Kërko Konsumatorin (Enter)" data-field="konsumatori">
             </div>
+
+            <!-- ADRESA -->
             <div class="banner-item">
                 <span class="banner-lbl">ADRESA</span>
-                <input type="text" class="banner-val" id="b_adresa" value="-" title="Kërko me adresë (Enter)" data-field="adresa">
+                <input type="text" class="banner-input" id="b_adresa" value="-" title="Kërko Adresën (Enter)" data-field="adresa">
             </div>
-            <div class="banner-item item-ts">
+
+            <!-- EMRI I TS -->
+            <div class="banner-item banner-grow-md">
                 <span class="banner-lbl">EMRI I TS</span>
-                <input type="text" class="banner-val" id="b_ts" value="-" title="Kërko me trafostacion (Enter)" data-field="ts">
+                <input type="text" class="banner-input" id="b_ts" value="-" title="Kërko Trafostacionin (Enter)" data-field="ts">
             </div>
+
+            <!-- GR. TARIFOR (FILTER DROPDOWN) -->
             <div class="banner-item">
                 <span class="banner-lbl">GR. TARIFOR</span>
-                <input type="text" class="banner-val" id="b_grupi" value="-" title="Kërko me grup (Enter)" data-field="grupi">
+                <select class="banner-select" id="b_grupi_select" onchange="filtriBannerNdryshoi()" title="Filtro sipas Grupit Tarifor">
+                    <option value="ALL">- Të gjitha -</option>
+                </select>
             </div>
+
+            <!-- KONSTANTA (FILTER DROPDOWN) -->
             <div class="banner-item">
                 <span class="banner-lbl">KONSTANTA</span>
-                <input type="text" class="banner-val" id="b_konstanta" value="-" title="Kërko me konstante (Enter)" data-field="konstanta">
+                <select class="banner-select" id="b_konstanta_select" onchange="filtriBannerNdryshoi()" title="Filtro sipas Konstantës">
+                    <option value="ALL">- Të gjitha -</option>
+                </select>
             </div>
+
         </div>
     </div>
 
@@ -173,8 +200,15 @@
             <button class="btn btn-block btn-primary" onclick="perditesoManualisht()">Përditëso Grafikun</button>
         </div>
 
-        <!-- KOLONA NE MES: Diagrami Vektorial -->
+        <!-- KOLONA NE MES: Diagrami Vektorial + Numri i Qartë i Njehsorit -->
         <div class="panel canvas-panel">
+            
+            <!-- HAPËSIRA E RE ME NUMRIN E THEKSUAR TË NJEHSORIT -->
+            <div class="canvas-meter-badge">
+                <span class="cmb-title">NJEHSORI AKTUAL:</span>
+                <span class="cmb-value" id="badgeMeterNumber">-</span>
+            </div>
+
             <div class="canvas-container">
                 <canvas id="vektorCanvas" width="550" height="550"></canvas>
             </div>
