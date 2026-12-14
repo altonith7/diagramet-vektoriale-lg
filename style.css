@@ -633,4 +633,24 @@ html, body {
     font-weight: 700;
     border-radius: 5px;
     border: none;
-    
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.btn-pdf {
+    background: #0284c7;
+    color: #ffffff;
+}
+
+.btn-pdf:hover {
+    background: #0369a1;
+}
+
+.btn-excel {
+    background: #10b981;
+    color: #ffffff;
+}
+
+.btn-excel:hover {
+    background: #059669;
+}
