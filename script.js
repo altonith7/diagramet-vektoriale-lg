@@ -1,8 +1,8 @@
 /**
  * DIAGRAMET VEKTORIALE - LANDIS+GYR
- * - Boshte x=0, y=0 pak më të theksuara (#94a3b8, 1.3px)
- * - Vija shumë të holla çdo 20° (rgba(148,163,184,0.22), 0.5px)
- * - Highlight me ngjyrë të lehtë të tejdukshme te vlerat e tensioneve dhe rrymave
+ * - Boshte x=0, y=0 pak më të theksuara (#94a3b8, 1.2px)
+ * - Vija shumë shumë të holla çdo 20° (0.5px, lehtë të dukshme)
+ * - Highlight badge me prapavijë të lehtë të tejdukshme te vlerat
  */
 
 // 1. STRUKTURA DHE KONFIGURIMI I FORMATIT EXCEL
@@ -44,12 +44,12 @@ let rowSlider, currentRowSpan, totalRowsSpan, activeMeterDisplay;
 let cntTotal, cntErrors, cntWarnings, cntOK, filterStatusInfo;
 let valP, valQ, valS, valCosPhi, diagList;
 
-// INICIALIZIMI I MENJËHERSHËM DHE I SIGURT
+// INICIALIZIMI I MENJËHERSHËM
 function initApp() {
     canvas = document.getElementById('vectorCanvas');
     ctx = canvas.getContext('2d');
-    canvas.width = 600;
-    canvas.height = 600;
+    canvas.width = 580;
+    canvas.height = 580;
 
     topDistrikti = document.getElementById('topDistrikti');
     topNjehsori = document.getElementById('topNjehsori');
@@ -180,7 +180,7 @@ function setupEventListeners() {
     document.getElementById('btnExportExcel').addEventListener('click', exportExcelReport);
 }
 
-// 3. NGARKIMI DHE LEXIMI I SKEDARIT EXCEL
+// 3. NGARKIMI DHE LEXIMI I EXCEL
 function handleFileUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -549,7 +549,7 @@ function performDiagnostics(u1, u2, u3, i1, i2, i3, angI1_U1, angI2_U1, angI3_U1
         }
     }
 
-    // 4. Analiza e Fazave
+    // 4. Fazat & CosPhi
     const phases = [
         { name: 'L1', I: i1, U: u1, phi: angI1_U1 },
         { name: 'L2', I: i2, U: u2, phi: isFormat1 ? ((angI2_U1 - angU2 + 360) % 360) : rawI2 },
@@ -650,7 +650,7 @@ function drawDiagram() {
 
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
-    const radius = 225;
+    const radius = 220;
 
     // 1. Vizato shkallën rrethore
     drawClockFace(ctx, cx, cy, radius);
@@ -701,15 +701,15 @@ function drawDiagram() {
 /**
  * SHKALLA RRETHORE:
  * - 0° djathtas, rritja CCW.
- * - Boshte pak më të theksuara në x=0 dhe y=0 (#94a3b8, 1.3px).
- * - Vija shumë të holla çdo 20° (0.5px, lehtë të dukshme).
+ * - Boshte pak më të theksuara në x=0 dhe y=0 (#94a3b8, 1.2px).
+ * - Vija shumë shumë të holla çdo 20° (0.5px, vërehen tejet pak).
  */
 function drawClockFace(ctx, cx, cy, radius) {
     ctx.save();
 
     // 1. VIJA SHUMË TË HOLLA ÇDO 20°
     ctx.lineWidth = 0.5;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.20)';
     for (let deg = 0; deg < 360; deg += 20) {
         if (deg % 90 === 0) continue;
         const rad = (deg * Math.PI) / 180;
@@ -733,7 +733,7 @@ function drawClockFace(ctx, cx, cy, radius) {
     ctx.stroke();
 
     // 3. BOSHTET KRYESORE x=0 DHE y=0 (MË TË THEKSUARA)
-    ctx.lineWidth = 1.3;
+    ctx.lineWidth = 1.2;
     ctx.strokeStyle = '#94a3b8';
 
     // Boshti Horizontal (0° - 180°, y = 0)
@@ -751,7 +751,7 @@ function drawClockFace(ctx, cx, cy, radius) {
     // 4. RRETHI I JASHTËM KRYESOR
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.1;
     ctx.strokeStyle = '#cbd5e1';
     ctx.stroke();
 
