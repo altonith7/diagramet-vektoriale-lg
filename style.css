@@ -2,7 +2,7 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -12,7 +12,7 @@ body {
     padding: 12px;
 }
 
-/* TOP BANNER WRAPPER & GRID (DIZAJNI ORIGJINAL SI NË FOTO 2) */
+/* TOP BANNER */
 .top-banner-wrapper {
     width: 100%;
     max-width: 1400px;
@@ -21,14 +21,13 @@ body {
 
 .top-banner {
     display: grid;
-    /* Përputhje e saktë e gjerësive për secilën fushë */
-    grid-template-columns: 0.6fr 0.8fr 1.1fr 1fr 2.3fr 1.2fr 2fr 0.8fr 0.8fr;
+    grid-template-columns: 0.5fr 0.8fr 1.3fr 0.9fr 2.2fr 1.1fr 1.8fr 0.9fr 0.9fr;
     background-color: #1e293b;
     border: 1px solid #334155;
     border-radius: 8px;
     padding: 10px 16px;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
-    gap: 12px;
+    gap: 10px;
     align-items: center;
 }
 
@@ -50,8 +49,14 @@ body {
     text-overflow: ellipsis;
 }
 
-/* TEKSTI I BARDHË DHE I THEKSUAR ME PAMJE 100% IDENTIKE ME FOTON 2 */
-.banner-val {
+.banner-val-txt {
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+/* FUSHAT E SHKRIMIT TE SHIRITI (PA KUTIZA, SI TEKST I BARDHE DHE I THEKSUAR) */
+.banner-input {
     background: transparent !important;
     border: none !important;
     outline: none !important;
@@ -69,19 +74,94 @@ body {
     overflow: hidden;
 }
 
-.banner-val:hover {
+.banner-input:hover {
     color: #38bdf8 !important;
 }
 
-.banner-val:focus {
+.banner-input:focus {
     color: #ffffff !important;
     border-bottom: 1px dashed rgba(255, 255, 255, 0.6) !important;
     cursor: text;
 }
 
-.banner-val-static {
-    cursor: default !important;
-    color: #ffffff !important;
+/* KONTROLLI I NJEHSORIT ME BUTONA ◄ ► NË SHIRIT */
+.banner-meter-control {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.b-nav-btn {
+    background: #334155;
+    color: #ffffff;
+    border: none;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    padding: 2px 5px;
+    cursor: pointer;
+    line-height: 1;
+    transition: background 0.15s;
+}
+
+.b-nav-btn:hover {
+    background: #0284c7;
+}
+
+.banner-meter-input {
+    flex: 1;
+    text-align: left;
+}
+
+/* MENYTË ZGJEDHËSE (DROPDOWNS) PËR GRUPIN DHE KONSTANTËN */
+.banner-select {
+    background: #0f172a !important;
+    color: #38bdf8 !important;
+    border: 1px solid #475569 !important;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    font-family: inherit;
+    padding: 2px 4px;
+    outline: none;
+    cursor: pointer;
+    width: 100%;
+}
+
+.banner-select:hover {
+    border-color: #38bdf8 !important;
+}
+
+.banner-select option {
+    background: #1e293b;
+    color: #ffffff;
+}
+
+/* HAPËSIRA E RE MBI DIAGRAM ME NUMRIN E NJEHSORIT */
+.canvas-meter-badge {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 8px 14px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.cmb-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #64748b;
+    letter-spacing: 0.5px;
+}
+
+.cmb-value {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0284c7;
+    letter-spacing: 0.5px;
 }
 
 /* CONTAINER KRYESOR */
@@ -269,8 +349,9 @@ body {
 /* CANVAS */
 .canvas-panel {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
     align-items: center;
+    gap: 8px;
 }
 
 .canvas-container {
@@ -282,6 +363,7 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
+    width: 100%;
 }
 
 canvas {
