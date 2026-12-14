@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RESET & FONT INTER
+   RESET & FONT INTER - EKRAN FIKS PA SCROLLBAR TË JASHTËM (SI NË FOTON 1)
    ========================================================================== */
 *, *::before, *::after, input, select, button, textarea {
     box-sizing: border-box;
@@ -8,17 +8,18 @@
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
 }
 
-body {
+html, body {
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden; /* Zhduk scrollbar-in e dritares */
     background-color: #f1f5f9;
     color: #1e293b;
     font-size: 13px;
-    line-height: 1.4;
-    min-width: 1200px;
-    overflow-x: auto;
+    line-height: 1.35;
 }
 
 /* ==========================================================================
-   TOP META BANNER (EKZAKT SI NË SCREENSHOT)
+   TOP META BANNER (I PASTËR DHE I BALANCUAR)
    ========================================================================== */
 .top-meta-banner {
     background-color: #0b1329;
@@ -27,7 +28,7 @@ body {
     align-items: stretch;
     border-bottom: 2px solid #1e293b;
     padding: 0 10px;
-    min-height: 52px;
+    height: 50px;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
 }
 
@@ -35,7 +36,7 @@ body {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 6px 12px;
+    padding: 4px 10px;
     border-right: 1px solid #1e293b;
     flex: 1;
     min-width: 0;
@@ -46,7 +47,7 @@ body {
 }
 
 .banner-field-mini {
-    flex: 0 0 60px;
+    flex: 0 0 55px;
 }
 
 .banner-label {
@@ -55,12 +56,12 @@ body {
     color: #94a3b8;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    margin-bottom: 2px;
+    margin-bottom: 1px;
     white-space: nowrap;
 }
 
 .banner-value {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     color: #ffffff;
     white-space: nowrap;
@@ -69,7 +70,7 @@ body {
 }
 
 .banner-value.highlight-val {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 800;
     color: #ffffff;
 }
@@ -95,7 +96,7 @@ body {
 
 .banner-meter-nav {
     flex: 1.25;
-    min-width: 145px;
+    min-width: 140px;
 }
 
 .meter-search-wrap {
@@ -117,7 +118,6 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    line-height: 1;
     flex-shrink: 0;
 }
 
@@ -128,7 +128,7 @@ body {
 
 .banner-field-select {
     flex: 1.1;
-    min-width: 115px;
+    min-width: 110px;
 }
 
 .banner-select {
@@ -145,23 +145,25 @@ body {
 }
 
 /* ==========================================================================
-   LAYOUT KRYESOR (3 KOLONA)
+   LAYOUT KRYESOR (PËRSHTATJE PERFEKTE 100VH)
    ========================================================================== */
 .main-container {
     display: grid;
-    grid-template-columns: 280px 1fr 340px;
-    gap: 12px;
-    padding: 12px;
-    height: calc(100vh - 54px);
+    grid-template-columns: 275px 1fr 340px;
+    gap: 10px;
+    padding: 10px;
+    height: calc(100vh - 50px);
     box-sizing: border-box;
+    overflow: hidden;
 }
 
 .left-panel, .right-panel {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     overflow-y: auto;
     padding-right: 2px;
+    height: 100%;
 }
 
 .center-panel {
@@ -172,8 +174,9 @@ body {
     border-radius: 8px;
     border: 1px solid #e2e8f0;
     box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-    padding: 8px;
+    padding: 6px;
     overflow: hidden;
+    height: 100%;
     position: relative;
 }
 
@@ -182,8 +185,9 @@ body {
     font-weight: 700;
     color: #64748b;
     letter-spacing: 0.5px;
-    margin-top: 4px;
+    margin-top: 2px;
     margin-bottom: 2px;
+    flex-shrink: 0;
 }
 
 .chart-header-meter span {
@@ -196,14 +200,16 @@ body {
 .canvas-wrapper {
     flex: 1;
     width: 100%;
+    min-height: 0;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
 canvas {
-    max-width: 95%;
-    max-height: 95%;
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 1 / 1;
     display: block;
 }
 
@@ -219,19 +225,19 @@ canvas {
 }
 
 .card-title {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
-    padding: 6px 8px;
+    padding: 5px 8px;
     background: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
     color: #475569;
 }
 
 .card-title-bar {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     color: #ffffff;
-    padding: 5px 8px;
+    padding: 4px 8px;
 }
 
 .bg-blue   { background-color: #2563eb; }
@@ -240,10 +246,10 @@ canvas {
 .bg-dark   { background-color: #1e293b; }
 
 .upload-section {
-    padding: 8px;
+    padding: 6px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
 }
 
 .file-drop-zone input[type="file"] {
@@ -258,7 +264,7 @@ canvas {
 
 .search-box input {
     flex: 1;
-    padding: 4px 6px;
+    padding: 3px 6px;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     font-size: 11px;
@@ -269,7 +275,7 @@ canvas {
     color: white;
     border: none;
     border-radius: 4px;
-    padding: 4px 10px;
+    padding: 3px 10px;
     font-weight: 600;
     cursor: pointer;
 }
@@ -286,8 +292,8 @@ canvas {
     background: #f1f5f9;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    width: 26px;
-    height: 24px;
+    width: 24px;
+    height: 22px;
     cursor: pointer;
     font-size: 10px;
 }
@@ -317,9 +323,9 @@ canvas {
 .input-grid {
     display: grid;
     grid-template-columns: 45px 1fr 20px;
-    gap: 4px 8px;
+    gap: 3px 6px;
     align-items: center;
-    padding: 8px;
+    padding: 6px 8px;
 }
 
 .input-grid label {
@@ -329,10 +335,10 @@ canvas {
 }
 
 .input-grid input {
-    padding: 3px 6px;
+    padding: 2px 6px;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    font-size: 12px;
+    font-size: 11.5px;
     text-align: right;
     font-weight: 600;
 }
@@ -346,7 +352,7 @@ canvas {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 6px 8px;
+    padding: 4px 8px;
     background: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
 }
@@ -371,10 +377,9 @@ canvas {
     color: white;
     border: none;
     border-radius: 4px;
-    padding: 8px;
+    padding: 6px;
     font-weight: 700;
     cursor: pointer;
-    margin-top: 4px;
 }
 
 .btn-update:hover { background: #1d4ed8; }
@@ -383,17 +388,17 @@ canvas {
    FILTRAT
    ========================================================================== */
 .filter-card {
-    border-top: 4px solid #ea580c;
+    border-top: 3px solid #ea580c;
 }
 
 .filter-header {
     background: #fff7ed;
-    padding: 6px 8px;
+    padding: 4px 8px;
     border-bottom: 1px solid #fed7aa;
 }
 
 .filter-title {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 800;
     color: #c2410c;
 }
@@ -402,7 +407,7 @@ canvas {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
-    padding: 6px;
+    padding: 5px;
     background: #ffffff;
 }
 
@@ -410,14 +415,14 @@ canvas {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 4px 2px;
+    padding: 3px 2px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 4px;
 }
 
 .stat-val {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 800;
     color: #0f172a;
 }
@@ -442,15 +447,15 @@ canvas {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
-    padding: 0 6px 6px 6px;
+    padding: 0 5px 5px 5px;
 }
 
 .btn-filter {
     background: #f1f5f9;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    padding: 5px 2px;
-    font-size: 10px;
+    padding: 4px 2px;
+    font-size: 9.5px;
     font-weight: 700;
     color: #475569;
     cursor: pointer;
@@ -466,10 +471,10 @@ canvas {
 }
 
 .filter-status-info {
-    font-size: 9px;
+    font-size: 8.5px;
     color: #64748b;
     text-align: center;
-    padding-bottom: 6px;
+    padding-bottom: 4px;
     font-style: italic;
 }
 
@@ -479,56 +484,56 @@ canvas {
 .power-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    padding: 8px;
+    gap: 5px;
+    padding: 6px;
 }
 
 .power-item {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 4px;
-    padding: 6px;
+    padding: 4px;
     display: flex;
     flex-direction: column;
     align-items: center;
 }
 
 .p-label {
-    font-size: 9px;
+    font-size: 8.5px;
     font-weight: 700;
     color: #64748b;
 }
 
 .p-value {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 800;
     color: #0f172a;
-    margin-top: 2px;
+    margin-top: 1px;
 }
 
 .diagnostic-card {
     flex: 1;
     display: flex;
     flex-direction: column;
-    min-height: 180px;
+    min-height: 140px;
 }
 
 .diagnostic-list {
     flex: 1;
-    padding: 6px;
+    padding: 5px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 4px;
-    max-height: 220px;
+    max-height: 180px;
 }
 
 .diag-item {
     display: flex;
-    gap: 6px;
-    padding: 6px;
+    gap: 5px;
+    padding: 5px;
     border-radius: 4px;
-    font-size: 10px;
+    font-size: 9.5px;
     line-height: 1.25;
 }
 
@@ -552,28 +557,28 @@ canvas {
 
 .diag-icon {
     font-weight: 900;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .diag-text strong {
     display: block;
-    margin-bottom: 2px;
-    font-size: 10px;
+    margin-bottom: 1px;
+    font-size: 9.5px;
 }
 
 .export-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    padding: 6px;
+    gap: 5px;
+    padding: 5px;
 }
 
 .btn-export {
     border: none;
     border-radius: 4px;
-    padding: 6px;
+    padding: 5px;
     font-weight: 700;
-    font-size: 10px;
+    font-size: 9.5px;
     cursor: pointer;
     color: white;
 }
