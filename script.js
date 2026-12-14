@@ -624,18 +624,49 @@ function vizato() {
     const cy = canvas.height / 2;
     const radius = Math.min(cx, cy) - 38;
 
+    // Rrathët bazë dhe rrjeti këndor ndihmës
     ctx.save();
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
 
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#dbe4ef';
+    ctx.lineWidth = 1;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(cx, cy, radius * 0.5, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
 
+    // Vijat radiale shumë të lehta, në intervale prej 20°
+    for (let deg = 0; deg < 360; deg += 20) {
+        // Boshtet kryesore vizatohen veçmas më poshtë
+        if (deg % 90 === 0) continue;
+
+        const rad = (deg * Math.PI) / 180;
+        const x = cx + radius * Math.cos(rad);
+        const y = cy - radius * Math.sin(rad);
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(x, y);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+    }
+
+    // Boshtet X dhe Y (0°/180° dhe 90°/270°), pak më të theksuara
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, cy);
+    ctx.lineTo(cx + radius, cy);
+    ctx.moveTo(cx, cy - radius);
+    ctx.lineTo(cx, cy + radius);
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.48)';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+
+    // Shkalla dhe shenjat e këndeve (çdo 10°)
     for (let deg = 0; deg < 360; deg += 10) {
         const rad = (deg * Math.PI) / 180;
         const isMajor = (deg % 30 === 0);
@@ -663,6 +694,7 @@ function vizato() {
         ctx.textBaseline = 'middle';
         ctx.fillText(deg.toString(), lx, ly);
     }
+
     ctx.restore();
 
     const u1Val = Math.abs(parseFloat(document.getElementById('u1').value) || 0);
@@ -687,7 +719,16 @@ function vizato() {
     const rU = radius * 0.76;
     const rI = radius * 0.60;
 
-    function vizatoVektor(angleDeg, length, color, lineWidth, labelText) {
+    function vizatoVektor(
+        angleDeg,
+        length,
+        color,
+        lineWidth,
+        labelText,
+        labelBgColor,
+        labelBorderColor,
+        labelSideOffset = 0
+    ) {
         const rad = (angleDeg * Math.PI) / 180;
         const x = cx + length * Math.cos(rad);
         const y = cy - length * Math.sin(rad);
@@ -712,26 +753,55 @@ function vizato() {
 
         if (labelText) {
             const labelOffset = 18;
-            const tx = x + labelOffset * Math.cos(rad);
-            const ty = y - labelOffset * Math.sin(rad);
+            // Zhvendosje e vogël anësore që etiketat U dhe I të mos mbivendosen
+            const tx = x + labelOffset * Math.cos(rad) + Math.sin(rad) * labelSideOffset;
+            const ty = y - labelOffset * Math.sin(rad) + Math.cos(rad) * labelSideOffset;
+
             ctx.font = "bold 11px 'Inter', sans-serif";
-            ctx.fillStyle = color;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
+
+            const textWidth = ctx.measureText(labelText).width;
+            const boxWidth = textWidth + 12;
+            const boxHeight = 19;
+            const boxX = tx - boxWidth / 2;
+            const boxY = ty - boxHeight / 2;
+            const cornerRadius = 5;
+
+            // Sfond pastel i tejdukshëm dhe kornizë shumë e lehtë
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') {
+                ctx.roundRect(boxX, boxY, boxWidth, boxHeight, cornerRadius);
+            } else {
+                ctx.rect(boxX, boxY, boxWidth, boxHeight);
+            }
+            ctx.fillStyle = labelBgColor;
+            ctx.fill();
+            ctx.strokeStyle = labelBorderColor;
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+
+            ctx.fillStyle = color;
             ctx.fillText(labelText, tx, ty);
         }
+
         ctx.restore();
     }
 
-    if (u1Val > 0) vizatoVektor(angU1, rU, '#2563eb', 2.2, `U1=${u1Val.toFixed(2)}V`);
-    if (u2Val > 0) vizatoVektor(angU2, rU, '#2563eb', 2.2, `U2=${u2Val.toFixed(2)}V`);
-    if (u3Val > 0) vizatoVektor(angU3, rU, '#2563eb', 2.2, `U3=${u3Val.toFixed(2)}V`);
+    // Tensionet: sfond blu i lehtë; rrymat: sfond i kuq i lehtë
+    const voltageLabelBg = 'rgba(219, 234, 254, 0.78)';
+    const voltageLabelBorder = 'rgba(37, 99, 235, 0.22)';
+    const currentLabelBg = 'rgba(254, 226, 226, 0.78)';
+    const currentLabelBorder = 'rgba(220, 38, 38, 0.22)';
 
-    if (i1Val > 0) vizatoVektor(angI1, rI, '#dc2626', 2.2, `I1=${i1Val.toFixed(2)}A`);
-    if (i2Val > 0) vizatoVektor(angI2, rI, '#dc2626', 2.2, `I2=${i2Val.toFixed(2)}A`);
-    if (i3Val > 0) vizatoVektor(angI3, rI, '#dc2626', 2.2, `I3=${i3Val.toFixed(2)}A`);
+    if (u1Val > 0) vizatoVektor(angU1, rU, '#2563eb', 2.2, `U1=${u1Val.toFixed(2)}V`, voltageLabelBg, voltageLabelBorder, -8);
+    if (u2Val > 0) vizatoVektor(angU2, rU, '#2563eb', 2.2, `U2=${u2Val.toFixed(2)}V`, voltageLabelBg, voltageLabelBorder, -8);
+    if (u3Val > 0) vizatoVektor(angU3, rU, '#2563eb', 2.2, `U3=${u3Val.toFixed(2)}V`, voltageLabelBg, voltageLabelBorder, -8);
+
+    if (i1Val > 0) vizatoVektor(angI1, rI, '#dc2626', 2.2, `I1=${i1Val.toFixed(2)}A`, currentLabelBg, currentLabelBorder, 8);
+    if (i2Val > 0) vizatoVektor(angI2, rI, '#dc2626', 2.2, `I2=${i2Val.toFixed(2)}A`, currentLabelBg, currentLabelBorder, 8);
+    if (i3Val > 0) vizatoVektor(angI3, rI, '#dc2626', 2.2, `I3=${i3Val.toFixed(2)}A`, currentLabelBg, currentLabelBorder, 8);
 }
-
 function kalkuloFuqine() {
     const u1 = Math.abs(parseFloat(document.getElementById('u1').value) || 0);
     const u2 = Math.abs(parseFloat(document.getElementById('u2').value) || 0);
