@@ -1,9 +1,8 @@
-{
+::before, *::after, html, body, input, select, button, textarea {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-    -webkit-font-smoothing: antialiased;
 }
 
 body {
@@ -12,7 +11,7 @@ body {
     padding: 12px;
 }
 
-/* TOP BANNER */
+/* TOP BANNER (I BUKUR DHE I ERRËT SI NË FOTO) */
 .top-banner-wrapper {
     width: 100%;
     max-width: 1400px;
@@ -26,7 +25,7 @@ body {
     border: 1px solid #334155;
     border-radius: 8px;
     padding: 10px 16px;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
     gap: 10px;
     align-items: center;
 }
@@ -52,39 +51,40 @@ body {
 .banner-val-txt {
     color: #ffffff;
     font-size: 0.95rem;
-    font-weight: 700;
+    font-weight: 800;
 }
 
-/* FUSHAT E SHKRIMIT TE SHIRITI (PA KUTIZA, SI TEKST I BARDHE DHE I THEKSUAR) */
+/* FUSHAT E KËRKIMIT NË BANNER - PA KUTIZA TË BARDHA! */
 .banner-input {
     background: transparent !important;
     border: none !important;
+    border-bottom: 1px solid transparent !important;
     outline: none !important;
     box-shadow: none !important;
     color: #ffffff !important;
-    font-family: inherit;
     font-size: 0.95rem;
     font-weight: 700;
-    padding: 0;
-    margin: 0;
+    padding: 1px 0;
     width: 100%;
     cursor: pointer;
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;
+    transition: color 0.15s, border-color 0.15s;
 }
 
 .banner-input:hover {
     color: #38bdf8 !important;
+    border-bottom: 1px dashed #38bdf8 !important;
 }
 
 .banner-input:focus {
-    color: #ffffff !important;
-    border-bottom: 1px dashed rgba(255, 255, 255, 0.6) !important;
+    color: #38bdf8 !important;
+    border-bottom: 2px solid #38bdf8 !important;
     cursor: text;
 }
 
-/* KONTROLLI I NJEHSORIT ME BUTONA ◄ ► NË SHIRIT */
+/* BUTONAT ◄ ► PËR NJEHSORIN NË SHIRIT */
 .banner-meter-control {
     display: flex;
     align-items: center;
@@ -93,35 +93,37 @@ body {
 
 .b-nav-btn {
     background: #334155;
-    color: #ffffff;
-    border: none;
-    border-radius: 3px;
+    color: #38bdf8;
+    border: 1px solid #475569;
+    border-radius: 4px;
     font-size: 0.75rem;
-    padding: 2px 5px;
+    padding: 3px 6px;
     cursor: pointer;
     line-height: 1;
-    transition: background 0.15s;
+    font-weight: bold;
+    transition: all 0.15s ease;
 }
 
 .b-nav-btn:hover {
     background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
 }
 
 .banner-meter-input {
     flex: 1;
-    text-align: left;
+    min-width: 0;
 }
 
-/* MENYTË ZGJEDHËSE (DROPDOWNS) PËR GRUPIN DHE KONSTANTËN */
+/* DROPDOWNS ME SFOND TË ERRËT DHE TEKST TË BARDHË */
 .banner-select {
-    background: #0f172a !important;
+    background-color: #0f172a !important;
     color: #38bdf8 !important;
     border: 1px solid #475569 !important;
     border-radius: 4px;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    font-family: inherit;
-    padding: 2px 4px;
+    padding: 3px 4px;
     outline: none;
     cursor: pointer;
     width: 100%;
@@ -132,7 +134,7 @@ body {
 }
 
 .banner-select option {
-    background: #1e293b;
+    background-color: #1e293b;
     color: #ffffff;
 }
 
@@ -142,11 +144,11 @@ body {
     background: #ffffff;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
-    padding: 8px 14px;
+    padding: 8px 16px;
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
@@ -158,7 +160,7 @@ body {
 }
 
 .cmb-value {
-    font-size: 1.15rem;
+    font-size: 1.25rem;
     font-weight: 800;
     color: #0284c7;
     letter-spacing: 0.5px;
@@ -212,7 +214,7 @@ body {
     padding: 8px 12px;
 }
 
-/* INPUTS */
+/* INPUTS ELEKTRIKE */
 .input-row {
     display: flex;
     align-items: center;
@@ -239,7 +241,6 @@ body {
     text-align: right;
     outline: none;
     transition: border 0.15s;
-    font-family: inherit;
 }
 
 .input-row input:focus {
@@ -271,7 +272,6 @@ body {
     font-size: 0.8rem;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    font-family: inherit;
 }
 
 /* BUTONAT */
@@ -282,7 +282,6 @@ body {
     font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
-    font-family: inherit;
     transition: background 0.15s, opacity 0.15s;
 }
 
@@ -336,7 +335,6 @@ body {
     border: 1px solid #cbd5e1;
     border-radius: 3px;
     padding: 1px;
-    font-family: inherit;
 }
 
 .nav-status-info {
@@ -420,7 +418,6 @@ canvas {
     font-weight: 600;
     cursor: pointer;
     color: #475569;
-    font-family: inherit;
 }
 
 .f-btn.active {
