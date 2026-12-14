@@ -9,14 +9,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <!-- SheetJS per leximin dhe shkrimin e Excel -->
+    <!-- SheetJS per Excel -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <!-- jsPDF per eksportimin e raportit PDF -->
+    <!-- jsPDF per PDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
 
-    <!-- TOP BANNER (GJITHMONË I DUKSHËM) -->
+    <!-- TOP BANNER (ORIGJINAL DHE I PASTËR) -->
     <header class="top-meta-banner">
         <div class="banner-field banner-field-mini">
             <span class="banner-label">TIPI</span>
@@ -28,7 +28,6 @@
             <input type="text" id="topDistrikti" class="banner-input" value="-" placeholder="Distrikti..." title="Shtyp Enter për të kërkuar">
         </div>
 
-        <!-- NJEHSORI ME BUTONA NAVIGIMI -->
         <div class="banner-field banner-meter-nav">
             <span class="banner-label">NJEHSORI</span>
             <div class="meter-search-wrap">
@@ -58,7 +57,6 @@
             <input type="text" id="topEmriTS" class="banner-input" value="-" placeholder="Trafo..." title="Shtyp Enter për të kërkuar">
         </div>
 
-        <!-- GR. TARIFOR DROPDOWN FILTER -->
         <div class="banner-field banner-field-select">
             <span class="banner-label">GR. TARIFOR</span>
             <select id="topGrTarifor" class="banner-select" title="Filtro sipas Grupit Tarifor">
@@ -66,7 +64,6 @@
             </select>
         </div>
 
-        <!-- KONSTANTA DROPDOWN FILTER -->
         <div class="banner-field banner-field-select">
             <span class="banner-label">KONSTANTA</span>
             <select id="topKonstanta" class="banner-select" title="Filtro sipas Konstantes">
@@ -77,7 +74,7 @@
 
     <div class="main-container">
         
-        <!-- KOLONA E MAJTË: Kontrollet dhe Vlerat -->
+        <!-- KOLONA E MAJTË -->
         <aside class="left-panel">
             
             <section class="card upload-section">
@@ -180,22 +177,19 @@
 
         </aside>
 
-        <!-- KOLONA QENDRORE: Diagrami Vektorial -->
+        <!-- KOLONA QENDRORE (DIAGRAMI) -->
         <main class="center-panel">
+            <div class="chart-header-meter">
+                NJEHSORI AKTUAL: <span id="badgeMeterNumber">-</span>
+            </div>
             <div class="canvas-wrapper">
-                <!-- BADGE MBI DIAGRAM -->
-                <div class="canvas-meter-badge">
-                    <span class="cmb-title">NJEHSORI AKTUAL:</span>
-                    <span class="cmb-value" id="badgeMeterNumber">-</span>
-                </div>
                 <canvas id="vectorCanvas" width="600" height="600"></canvas>
             </div>
         </main>
 
-        <!-- KOLONA E DJATHTË: Fuqia, Diagnostikimi dhe Filtrat -->
+        <!-- KOLONA E DJATHTË -->
         <aside class="right-panel">
 
-            <!-- FILTRI SIPAS GJEKJEVE TË DIAGNOSTIKIMIT -->
             <section class="card filter-card">
                 <div class="filter-header">
                     <span class="filter-title">🔍 FILTRO RASTET</span>
@@ -231,7 +225,6 @@
                 </div>
             </section>
             
-            <!-- FUQIA -->
             <section class="card power-card">
                 <h3 class="card-title-bar bg-dark">POWER (FUQIA TOTALE 3-FAZORE)</h3>
                 <div class="power-grid">
@@ -254,7 +247,6 @@
                 </div>
             </section>
 
-            <!-- DIAGNOSTIKIMI -->
             <section class="card diagnostic-card">
                 <h3 class="card-title-bar bg-dark">DIAGNOSTIKIMI RRJETIT</h3>
                 <div class="diagnostic-list" id="diagList">
@@ -268,7 +260,6 @@
                 </div>
             </section>
 
-            <!-- EKSPORTET -->
             <section class="card export-card">
                 <div class="export-actions">
                     <button type="button" id="btnExportPDF" class="btn-export pdf">📄 PDF (Njehsori Aktual)</button>
