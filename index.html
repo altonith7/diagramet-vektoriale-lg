@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=3.1">
+    <link rel="stylesheet" href="style.css?v=3.2">
     <!-- SheetJS për leximin e Excel-it -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <!-- jsPDF për gjenerimin e PDF-it -->
@@ -19,7 +19,7 @@
     <!-- TOP BANNER (ME DIZAJNIN E ERRËT DHE FILTRA DROPDOWN) -->
     <div class="top-banner-wrapper" id="topBanner">
         <div class="top-banner">
-            
+
             <!-- TIPI -->
             <div class="banner-item">
                 <span class="banner-lbl">TIPI</span>
@@ -72,6 +72,7 @@
                 <select class="banner-select" id="b_grupi_select" onchange="filtriBannerNdryshoi()" title="Filtro sipas Grupit">
                     <option value="ALL">- Të gjitha -</option>
                 </select>
+                <span class="banner-current-info" id="currentGrupiInfo">Gr. tarifor: <span class="banner-current-value">-</span></span>
             </div>
 
             <!-- KONSTANTA (DROPDOWN FILTER) -->
@@ -80,16 +81,17 @@
                 <select class="banner-select" id="b_konstanta_select" onchange="filtriBannerNdryshoi()" title="Filtro sipas Konstantës">
                     <option value="ALL">- Të gjitha -</option>
                 </select>
+                <span class="banner-current-info" id="currentKonstantaInfo">Konstanta: <span class="banner-current-value">-</span></span>
             </div>
 
         </div>
     </div>
 
     <div class="container">
-        
+
         <!-- KOLONA MAJTAS: Leximi i Excel-it dhe Vlerat Elektrike -->
         <div class="panel">
-            
+
             <div class="card card-upload">
                 <div class="card-header header-dark">LEXO MATJET (EXCEL)</div>
                 <div class="card-body">
@@ -98,7 +100,7 @@
                         <input type="text" id="njehsoriInput" placeholder="Kërko Njehsorin..." autocomplete="off">
                         <button class="btn btn-primary" onclick="kerkoNjehsorin()">Kërko</button>
                     </div>
-                    
+
                     <div class="nav-controls" id="navControls" style="display: none;">
                         <div class="nav-buttons">
                             <button class="nav-btn" onclick="prevRow()">◄</button>
@@ -206,7 +208,7 @@
 
         <!-- KOLONA NE MES: Numri i Njehsorit + Diagrami Vektorial -->
         <div class="panel canvas-panel">
-            
+
             <!-- HAPËSIRA E RE DHE E QARTË MBI DIAGRAM -->
             <div class="canvas-meter-badge">
                 <span class="cmb-title">⚡ NJEHSORI AKTUAL:</span>
@@ -220,7 +222,7 @@
 
         <!-- KOLONA DJATHAS: Filtri, Fuqia dhe Diagnostikimi -->
         <div class="panel">
-            
+
             <!-- FILTRI DHE STATISTIKAT -->
             <div class="card filter-card">
                 <div class="card-header header-orange">🔍 FILTRO RASTET</div>
@@ -303,6 +305,6 @@
 
     </div>
 
-    <script src="script.js"></script>
+    <script src="script.js?v=3.2"></script>
 </body>
 </html>
