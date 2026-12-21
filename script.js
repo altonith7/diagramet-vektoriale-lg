@@ -89,10 +89,10 @@ function populloDropdowns() {
     const konstanteSet = new Set();
 
     excelData.forEach(row => {
-        const gVal = getRowValue(row, ['grupi', 'tarifor']);
+        const gVal = getGrupiTarifor(row);
         if (gVal && gVal !== '-') grupeSet.add(String(gVal).trim());
 
-        const kVal = getRowValue(row, ['konstant']);
+        const kVal = getKonstanta(row);
         if (kVal && kVal !== '-') konstanteSet.add(String(kVal).trim());
     });
 
@@ -113,6 +113,15 @@ function populloDropdowns() {
         opt.textContent = k;
         konstantaSelect.appendChild(opt);
     });
+
+    if (Array.from(grupiSelect.options).some(o => o.value === selectedGrupi)) {
+        grupiSelect.value = selectedGrupi;
+    }
+    if (Array.from(konstantaSelect.options).some(o => o.value === selectedKonstanta)) {
+        konstantaSelect.value = selectedKonstanta;
+    }
+
+    azhurnoVleratAktualeNeFiltra();
 }
 
 // FUNKSIONI QË THIRRET KUR ZGJIDHET NJË GRUP OSE KONSTANTË NË SHIRIT
@@ -142,10 +151,10 @@ function aplikoFiltratKryesore() {
     excelData.forEach((row, idx) => {
         const matchesStatus = (currentStatusFilter === 'all' || rowStatuses[idx] === currentStatusFilter);
 
-        const rGrupi = String(getRowValue(row, ['grupi', 'tarifor']) || '').trim();
+        const rGrupi = String(getGrupiTarifor(row) || '').trim();
         const matchesGrupi = (selectedGrupi === 'ALL' || rGrupi === selectedGrupi);
 
-        const rKonst = String(getRowValue(row, ['konstant']) || '').trim();
+        const rKonst = String(getKonstanta(row) || '').trim();
         const matchesKonst = (selectedKonstanta === 'ALL' || rKonst === selectedKonstanta);
 
         if (matchesStatus && matchesGrupi && matchesKonst) {
@@ -170,6 +179,62 @@ function getRowValue(rowObj, keywords) {
         }
     }
     return '-';
+}
+
+// LG: leximi i grupit tarifor dhe konstantës sipas pozicionit të kolonave Excel.
+// Kolona U = indeksi 20 (Grupi tarifor); kolona V = indeksi 21 (Konstanta).
+function getExcelColumnValue(rowObj, columnIndex, fallbackKeywords = []) {
+    if (!rowObj) return '-';
+
+    const header = originalHeaders[columnIndex];
+
+    if (header !== undefined && header !== null) {
+        const value = rowObj[header];
+
+        if (value !== undefined && value !== null && String(value).trim() !== '') {
+            return value;
+        }
+    }
+
+    // Rezervë nëse titujt e kolonave ndryshojnë në eksportin e Excel-it.
+    if (fallbackKeywords.length) {
+        return getRowValue(rowObj, fallbackKeywords);
+    }
+
+    return '-';
+}
+
+function getGrupiTarifor(rowObj) {
+    return getExcelColumnValue(rowObj, 20, ['grupi tarifor', 'grupi', 'tarifor']);
+}
+
+function getKonstanta(rowObj) {
+    return getExcelColumnValue(rowObj, 21, ['konstanta', 'konstant']);
+}
+
+// Shfaq vlerat aktuale të njehsorit poshtë dropdown-eve.
+function azhurnoVleratAktualeNeFiltra() {
+    const grupiInfo = document.getElementById('currentGrupiInfo');
+    const konstantaInfo = document.getElementById('currentKonstantaInfo');
+
+    function vendosInfo(element, etiketa, vlere) {
+        if (!element) return;
+
+        const span = document.createElement('span');
+        span.className = 'banner-current-value';
+        span.textContent = vlere || '-';
+
+        element.replaceChildren(
+            document.createTextNode(etiketa),
+            span
+        );
+    }
+
+    const grupiAktual = String(getGrupiTarifor(currentRowData) || '-').trim();
+    const konstantaAktuale = String(getKonstanta(currentRowData) || '-').trim();
+
+    vendosInfo(grupiInfo, 'Gr. tarifor: ', grupiAktual);
+    vendosInfo(konstantaInfo, 'Konstanta: ', konstantaAktuale);
 }
 
 // KËRKIMI ME SHKRIM NGA SHIRITI
@@ -314,8 +379,7 @@ if (excelFileInput) {
 
             currentFormat = detektoFormat(headers);
             currentIDX = FORMAT_CONFIGS[currentFormat];
-
-            excelData = XLSX.utils.sheet_to_json(sheet);
+                        excelData = XLSX.utils.sheet_to_json(sheet);
             rowComments = new Array(excelData.length).fill('');
             rowDiagnostics = new Array(excelData.length).fill('');
 
@@ -330,6 +394,10 @@ if (excelFileInput) {
             currentStatusFilter = 'all';
             selectedGrupi = 'ALL';
             selectedKonstanta = 'ALL';
+
+            document.getElementById('b_grupi_select').value = 'ALL';
+            document.getElementById('b_konstanta_select').value = 'ALL';
+
             aplikoFiltratKryesore();
 
             loadRow(0);
@@ -543,6 +611,8 @@ function loadRow(index) {
     const row = excelData[currentRowIndex];
     currentRowData = row;
 
+    azhurnoVleratAktualeNeFiltra();
+
     const getVal = (idx) => Math.abs(parseFloat(row[originalHeaders[idx]]) || 0);
 
     const u1 = getVal(currentIDX.U1);
@@ -687,8 +757,7 @@ function vizato() {
         const labelR = radius + 14;
         const lx = cx + labelR * Math.cos(rad);
         const ly = cy - labelR * Math.sin(rad);
-
-        ctx.font = "9px 'Inter', sans-serif";
+                ctx.font = "9px 'Inter', sans-serif";
         ctx.fillStyle = '#94a3b8';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -802,6 +871,7 @@ function vizato() {
     if (i2Val > 0) vizatoVektor(angI2, rI, '#dc2626', 2.2, `I2=${i2Val.toFixed(2)}A`, currentLabelBg, currentLabelBorder, 8);
     if (i3Val > 0) vizatoVektor(angI3, rI, '#dc2626', 2.2, `I3=${i3Val.toFixed(2)}A`, currentLabelBg, currentLabelBorder, 8);
 }
+
 function kalkuloFuqine() {
     const u1 = Math.abs(parseFloat(document.getElementById('u1').value) || 0);
     const u2 = Math.abs(parseFloat(document.getElementById('u2').value) || 0);
