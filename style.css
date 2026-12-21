@@ -141,6 +141,25 @@ body {
     color: #ffffff;
 }
 
+/* INFORMACIONI AKTUAL POSHTË DROPDOWN-IT */
+.banner-current-info {
+    display: block;
+    color: #cbd5e1;
+    font-size: calc(0.65rem + 1px);
+    font-weight: 600;
+    line-height: 1.2;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* VETËM VLERA PAS DY PIKAVE ME NGJYRË TË KALTËR */
+.banner-current-value {
+    color: #38bdf8;
+    font-weight: 800;
+}
+
 /* HAPËSIRA E RE MBI DIAGRAM ME NUMRIN E NJEHSORIT */
 .canvas-meter-badge {
     width: 100%;
@@ -464,10 +483,10 @@ canvas {
     margin-top: 2px;
 }
 
-/* ALERTS */
+/* ALERTS - SHFAQ TË GJITHA DIAGNOSTIKIMET PA KUFIZIM TË LARTËSISË */
 .alerts-container {
-    max-height: 200px;
-    overflow-y: auto;
+    max-height: none;
+    overflow-y: visible;
     display: flex;
     flex-direction: column;
     gap: 6px;
