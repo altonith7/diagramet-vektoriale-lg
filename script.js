@@ -57,6 +57,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // Inicializimi i fushave të kërkimit te Shirit i Zi
 function inicializoBannerSearch() {
     const bannerInputs = document.querySelectorAll('.banner-input');
+
     bannerInputs.forEach(input => {
         input.addEventListener('focus', function () {
             this.select();
@@ -90,14 +91,19 @@ function populloDropdowns() {
 
     excelData.forEach(row => {
         const gVal = getGrupiTarifor(row);
-        if (gVal && gVal !== '-') grupeSet.add(String(gVal).trim());
+        if (gVal && gVal !== '-') {
+            grupeSet.add(String(gVal).trim());
+        }
 
         const kVal = getKonstanta(row);
-        if (kVal && kVal !== '-') konstanteSet.add(String(kVal).trim());
+        if (kVal && kVal !== '-') {
+            konstanteSet.add(String(kVal).trim());
+        }
     });
 
     // Popullo Grupin
     grupiSelect.innerHTML = '<option value="ALL">- Të gjitha -</option>';
+
     Array.from(grupeSet).sort().forEach(g => {
         const opt = document.createElement('option');
         opt.value = g;
@@ -107,16 +113,20 @@ function populloDropdowns() {
 
     // Popullo Konstantën
     konstantaSelect.innerHTML = '<option value="ALL">- Të gjitha -</option>';
-    Array.from(konstanteSet).sort((a,b) => (parseFloat(a)||0) - (parseFloat(b)||0)).forEach(k => {
-        const opt = document.createElement('option');
-        opt.value = k;
-        opt.textContent = k;
-        konstantaSelect.appendChild(opt);
-    });
+
+    Array.from(konstanteSet)
+        .sort((a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0))
+        .forEach(k => {
+            const opt = document.createElement('option');
+            opt.value = k;
+            opt.textContent = k;
+            konstantaSelect.appendChild(opt);
+        });
 
     if (Array.from(grupiSelect.options).some(o => o.value === selectedGrupi)) {
         grupiSelect.value = selectedGrupi;
     }
+
     if (Array.from(konstantaSelect.options).some(o => o.value === selectedKonstanta)) {
         konstantaSelect.value = selectedKonstanta;
     }
@@ -135,10 +145,13 @@ function filtriBannerNdryshoi() {
         loadRow(filteredIndices[0]);
     } else {
         alert("Nuk ka asnjë njehsor me këto kritere filtrimi!");
+
         document.getElementById('b_grupi_select').value = 'ALL';
         document.getElementById('b_konstanta_select').value = 'ALL';
+
         selectedGrupi = 'ALL';
         selectedKonstanta = 'ALL';
+
         aplikoFiltratKryesore();
         loadRow(filteredIndices[0] || 0);
     }
@@ -149,13 +162,17 @@ function aplikoFiltratKryesore() {
     filteredIndices = [];
 
     excelData.forEach((row, idx) => {
-        const matchesStatus = (currentStatusFilter === 'all' || rowStatuses[idx] === currentStatusFilter);
+        const matchesStatus =
+            currentStatusFilter === 'all' ||
+            rowStatuses[idx] === currentStatusFilter;
 
         const rGrupi = String(getGrupiTarifor(row) || '').trim();
-        const matchesGrupi = (selectedGrupi === 'ALL' || rGrupi === selectedGrupi);
+        const matchesGrupi =
+            selectedGrupi === 'ALL' || rGrupi === selectedGrupi;
 
         const rKonst = String(getKonstanta(row) || '').trim();
-        const matchesKonst = (selectedKonstanta === 'ALL' || rKonst === selectedKonstanta);
+        const matchesKonst =
+            selectedKonstanta === 'ALL' || rKonst === selectedKonstanta;
 
         if (matchesStatus && matchesGrupi && matchesKonst) {
             filteredIndices.push(idx);
@@ -164,52 +181,128 @@ function aplikoFiltratKryesore() {
 
     const slider = document.getElementById('rowSlider');
     slider.max = Math.max(1, filteredIndices.length);
+
     document.getElementById('totalRows').textContent = filteredIndices.length;
 }
 
 function getRowValue(rowObj, keywords) {
     if (!rowObj) return '-';
+
     for (let key in rowObj) {
         let k = key.toLowerCase();
+
         for (let kw of keywords) {
             if (k.includes(kw)) {
                 let v = rowObj[key];
-                return (v !== undefined && v !== null && String(v).trim() !== '') ? v : '-';
+
+                return (
+                    v !== undefined &&
+                    v !== null &&
+                    String(v).trim() !== ''
+                ) ? v : '-';
             }
         }
     }
+
     return '-';
 }
 
-// LG: leximi i grupit tarifor dhe konstantës sipas pozicionit të kolonave Excel.
-// Kolona U = indeksi 20 (Grupi tarifor); kolona V = indeksi 21 (Konstanta).
+// LG: normalizimi i emrave të kolonave Excel
+function normalizoTitullKolone(value) {
+    return String(value ?? '')
+        .replace(/\u00a0/g, ' ')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+// LG: leximi i vlerës sipas pozicionit të kolonës në Excel.
 function getExcelColumnValue(rowObj, columnIndex, fallbackKeywords = []) {
     if (!rowObj) return '-';
 
+    // Së pari lexohet sipas pozicionit të kolonës në titujt e Excel-it.
     const header = originalHeaders[columnIndex];
 
-    if (header !== undefined && header !== null) {
-        const value = rowObj[header];
+    if (
+        header !== undefined &&
+        header !== null &&
+        String(header).trim() !== ''
+    ) {
+        const exactValue = rowObj[header];
 
-        if (value !== undefined && value !== null && String(value).trim() !== '') {
-            return value;
+        if (
+            exactValue !== undefined &&
+            exactValue !== null &&
+            String(exactValue).trim() !== ''
+        ) {
+            return exactValue;
+        }
+
+        // Krahasim i normalizuar: trajton hapësira shtesë dhe karaktere NBSP.
+        const normalizedHeader = normalizoTitullKolone(header);
+
+        const matchingKey = Object.keys(rowObj).find(key =>
+            normalizoTitullKolone(key) === normalizedHeader
+        );
+
+        if (matchingKey !== undefined) {
+            const matchedValue = rowObj[matchingKey];
+
+            if (
+                matchedValue !== undefined &&
+                matchedValue !== null &&
+                String(matchedValue).trim() !== ''
+            ) {
+                return matchedValue;
+            }
         }
     }
 
-    // Rezervë nëse titujt e kolonave ndryshojnë në eksportin e Excel-it.
+    // Rezervë: kërko sipas emrit të kolonës nëse titulli ndryshon.
     if (fallbackKeywords.length) {
-        return getRowValue(rowObj, fallbackKeywords);
+        const normalizedKeys = Object.keys(rowObj);
+
+        for (const keyword of fallbackKeywords) {
+            const normalizedKeyword = normalizoTitullKolone(keyword);
+
+            const matchingKey = normalizedKeys.find(key =>
+                normalizoTitullKolone(key).includes(normalizedKeyword)
+            );
+
+            if (matchingKey !== undefined) {
+                const value = rowObj[matchingKey];
+
+                if (
+                    value !== undefined &&
+                    value !== null &&
+                    String(value).trim() !== ''
+                ) {
+                    return value;
+                }
+            }
+        }
     }
 
     return '-';
 }
 
+// LG: kolona U (21-ta në Excel, indeksi 20 në JavaScript).
 function getGrupiTarifor(rowObj) {
-    return getExcelColumnValue(rowObj, 20, ['grupi tarifor', 'grupi', 'tarifor']);
+    return getExcelColumnValue(rowObj, 20, [
+        'grupi tarifor',
+        'grupi',
+        'tarifor'
+    ]);
 }
 
+// LG: kolona V (22-ta në Excel, indeksi 21 në JavaScript).
 function getKonstanta(rowObj) {
-    return getExcelColumnValue(rowObj, 21, ['konstanta', 'konstant']);
+    return getExcelColumnValue(rowObj, 21, [
+        'konstanta',
+        'konstant'
+    ]);
 }
 
 // Shfaq vlerat aktuale të njehsorit poshtë dropdown-eve.
@@ -230,8 +323,13 @@ function azhurnoVleratAktualeNeFiltra() {
         );
     }
 
-    const grupiAktual = String(getGrupiTarifor(currentRowData) || '-').trim();
-    const konstantaAktuale = String(getKonstanta(currentRowData) || '-').trim();
+    const grupiAktual = String(
+        getGrupiTarifor(currentRowData) || '-'
+    ).trim();
+
+    const konstantaAktuale = String(
+        getKonstanta(currentRowData) || '-'
+    ).trim();
 
     vendosInfo(grupiInfo, 'Gr. tarifor: ', grupiAktual);
     vendosInfo(konstantaInfo, 'Konstanta: ', konstantaAktuale);
@@ -244,6 +342,7 @@ function kerkoNgaBanner(fieldName, query) {
         azhurnoTopBanner();
         return;
     }
+
     if (!query || query.trim() === "" || query.trim() === "-") {
         azhurnoTopBanner();
         return;
@@ -266,16 +365,21 @@ function kerkoNgaBanner(fieldName, query) {
 
     function getVal(rowObj) {
         if (fieldName === 'njehsori') {
-            if (currentIDX && rowObj[originalHeaders[currentIDX.SERIAL]] !== undefined) {
+            if (
+                currentIDX &&
+                rowObj[originalHeaders[currentIDX.SERIAL]] !== undefined
+            ) {
                 return String(rowObj[originalHeaders[currentIDX.SERIAL]]);
             }
         }
+
         return String(getRowValue(rowObj, keywords));
     }
 
     for (let i = 1; i <= total; i++) {
         let testIdx = (currentRowIndex + i) % total;
         let v = getVal(excelData[testIdx]).toLowerCase();
+
         if (v.includes(q)) {
             foundIdx = testIdx;
             break;
@@ -284,11 +388,15 @@ function kerkoNgaBanner(fieldName, query) {
 
     if (foundIdx !== -1) {
         if (!filteredIndices.includes(foundIdx)) {
-            if (confirm(`U gjet njehsori në rreshtin ${foundIdx + 1}, por nuk përfshihet në filtrat aktivë.\n\nA dëshironi të hiqni filtrat për ta shfaqur?`)) {
+            if (confirm(
+                `U gjet njehsori në rreshtin ${foundIdx + 1}, por nuk përfshihet në filtrat aktivë.\n\nA dëshironi të hiqni filtrat për ta shfaqur?`
+            )) {
                 document.getElementById('b_grupi_select').value = 'ALL';
                 document.getElementById('b_konstanta_select').value = 'ALL';
+
                 selectedGrupi = 'ALL';
                 selectedKonstanta = 'ALL';
+
                 setFilter('all');
                 currentRowIndex = foundIdx;
                 loadRow(currentRowIndex);
@@ -309,22 +417,38 @@ function kerkoNgaBanner(fieldName, query) {
 function azhurnoTopBanner() {
     const setVal = (id, val) => {
         const el = document.getElementById(id);
+
         if (el && document.activeElement !== el) {
-            el.value = (val !== undefined && val !== null && String(val).trim() !== '') ? val : '-';
+            el.value = (
+                val !== undefined &&
+                val !== null &&
+                String(val).trim() !== ''
+            ) ? val : '-';
         }
     };
 
     setVal('b_distrikti', getRowValue(currentRowData, ['distrikt']));
 
     let njehVal = '-';
-    if (currentIDX && currentRowData && currentRowData[originalHeaders[currentIDX.SERIAL]] !== undefined) {
+
+    if (
+        currentIDX &&
+        currentRowData &&
+        currentRowData[originalHeaders[currentIDX.SERIAL]] !== undefined
+    ) {
         njehVal = currentRowData[originalHeaders[currentIDX.SERIAL]];
     } else {
-        njehVal = getRowValue(currentRowData, ['njehsor', 'meter', 'serial', 'pa pajisjes']);
+        njehVal = getRowValue(currentRowData, [
+            'njehsor',
+            'meter',
+            'serial',
+            'pa pajisjes'
+        ]);
     }
+
     setVal('b_njehsori', njehVal);
 
-    // Vendos numrin e njehsorit edhe mbi diagramin rrethor
+    // Vendos numrin e njehsorit edhe mbi diagramin rrethor.
     const badgeEl = document.getElementById('badgeMeterNumber');
     if (badgeEl) badgeEl.textContent = njehVal;
 
@@ -339,54 +463,85 @@ function detektoFormat(headerArr) {
         const s = String(h).toLowerCase();
         return s.includes('91.7.0') || (s.includes('rryma') && s.includes('ln'));
     });
+
     return hasLN ? 'ME_LN' : 'PA_LN';
 }
 
 function parseAngle(val, def = 0) {
     if (val === undefined || val === null || val === '') return def;
+
     let n = parseFloat(val);
     return isNaN(n) ? def : n;
 }
 
 function getRelativeAngle(angI, angU) {
     let diff = angI - angU;
+
     while (diff > 180) diff -= 360;
     while (diff < -180) diff += 360;
+
     return diff;
 }
 
 // LEXIMI I SKEDARIT EXCEL
 const excelFileInput = document.getElementById('excelFile');
+
 if (excelFileInput) {
     excelFileInput.addEventListener('change', function (e) {
         const file = e.target.files[0];
         if (!file) return;
 
         const reader = new FileReader();
+
         reader.onload = function (evt) {
             const data = new Uint8Array(evt.target.result);
             const workbook = XLSX.read(data, { type: 'array' });
             const sheet = workbook.Sheets[workbook.SheetNames[0]];
 
             const rawData = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
             if (rawData.length < 2) {
                 alert("Skedari nuk përmban të dhëna!");
                 return;
             }
 
-            originalHeaders = rawData[0];
-            headers = originalHeaders.map(h => String(h || '').trim());
+            // Ruajmë titujt dhe kolonat sipas pozicionit të tyre real në Excel.
+            originalHeaders = (rawData[0] || []).map(h => String(h ?? '').trim());
+            headers = originalHeaders.slice();
 
             currentFormat = detektoFormat(headers);
             currentIDX = FORMAT_CONFIGS[currentFormat];
-                        excelData = XLSX.utils.sheet_to_json(sheet);
+
+            // Ndërtojmë objektet nga i njëjti grup rreshtash që u lexua me header:1.
+            // Kështu kolonat U dhe V mbeten në pozicionet e sakta 20 dhe 21.
+            const dataRows = rawData.slice(1).filter(row =>
+                Array.isArray(row) &&
+                row.some(value =>
+                    value !== undefined &&
+                    value !== null &&
+                    String(value).trim() !== ''
+                )
+            );
+
+            excelData = dataRows.map(values => {
+                const rowObject = {};
+
+                originalHeaders.forEach((header, colIndex) => {
+                    if (header) {
+                        rowObject[header] = values[colIndex] ?? '';
+                    }
+                });
+
+                return rowObject;
+            });
+
             rowComments = new Array(excelData.length).fill('');
             rowDiagnostics = new Array(excelData.length).fill('');
 
             komentoKolonen();
             klasifikoTeGjitha();
 
-            // Mbush dropdowns e grupit dhe konstantës
+            // Mbush dropdowns e grupit dhe konstantës.
             populloDropdowns();
 
             document.getElementById('navControls').style.display = 'block';
@@ -402,6 +557,7 @@ if (excelFileInput) {
 
             loadRow(0);
         };
+
         reader.readAsArrayBuffer(file);
     });
 }
@@ -409,22 +565,30 @@ if (excelFileInput) {
 function komentoKolonen() {
     commentColIdx = headers.findIndex(h => {
         const s = h.toLowerCase();
-        return s.includes('koment') || s.includes('vërejtje') || s.includes('verejtje');
+        return (
+            s.includes('koment') ||
+            s.includes('vërejtje') ||
+            s.includes('verejtje')
+        );
     });
+
     if (commentColIdx !== -1) {
         const colName = originalHeaders[commentColIdx];
+
         excelData.forEach((row, idx) => {
-            if (row[colName]) rowComments[idx] = String(row[colName]);
+            if (row[colName]) {
+                rowComments[idx] = String(row[colName]);
+            }
         });
     }
 }
-
 function klasifikoTeGjitha() {
     rowStatuses = [];
     const counts = { error: 0, warning: 0, ok: 0 };
 
     excelData.forEach((row, idx) => {
         const res = klasifikoDetajuar(row);
+
         rowStatuses.push(res.status);
         rowDiagnostics[idx] = res.messages.join(' | ');
         counts[res.status]++;
@@ -514,7 +678,9 @@ function klasifikoDetajuar(row) {
                 hasError = true;
                 messages.push(`${p.name}: CT i Kthyer mbrapsht! (Këndi: ${p.phi.toFixed(1)}°)`);
             }
+
             const pf = Math.cos(p.phi * Math.PI / 180);
+
             if (pf < 0.7) {
                 hasError = true;
                 messages.push(`${p.name}: Faktor fuqie shumë i ulët (${pf.toFixed(2)})`);
@@ -526,19 +692,40 @@ function klasifikoDetajuar(row) {
     });
 
     let status = 'ok';
-    if (hasError) status = 'error';
-    else if (hasWarning) status = 'warning';
 
-    if (messages.length === 0) messages.push("Gjendje e rregullt operimi.");
+    if (hasError) {
+        status = 'error';
+    } else if (hasWarning) {
+        status = 'warning';
+    }
+
+    if (messages.length === 0) {
+        messages.push("Gjendje e rregullt operimi.");
+    }
+
     return { status, messages };
 }
 
 function setFilter(filterType) {
     currentStatusFilter = filterType;
 
-    document.querySelectorAll('.f-btn').forEach(btn => btn.classList.remove('active'));
-    const btn = document.querySelector(`.f-${filterType === 'all' ? 'all' : filterType === 'error' ? 'err' : filterType === 'warning' ? 'warn' : 'ok'}`);
-    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.f-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+
+    const btn = document.querySelector(
+        `.f-${filterType === 'all'
+            ? 'all'
+            : filterType === 'error'
+                ? 'err'
+                : filterType === 'warning'
+                    ? 'warn'
+                    : 'ok'}`
+    );
+
+    if (btn) {
+        btn.classList.add('active');
+    }
 
     const descMap = {
         'all': 'Të gjitha rastet',
@@ -546,6 +733,7 @@ function setFilter(filterType) {
         'warning': 'Vetëm Rastet me Paralajmërime (Warnings)',
         'ok': 'Vetëm Rastet e Rregullta (OK)'
     };
+
     document.getElementById('currentFilterLbl').textContent = descMap[filterType];
 
     aplikoFiltratKryesore();
@@ -557,14 +745,17 @@ function setFilter(filterType) {
     }
 
     let targetIdx = filteredIndices[0];
+
     if (filteredIndices.includes(currentRowIndex)) {
         targetIdx = currentRowIndex;
     }
+
     loadRow(targetIdx);
 }
 
 function prevRow() {
     let currPos = filteredIndices.indexOf(currentRowIndex);
+
     if (currPos > 0) {
         currPos--;
         loadRow(filteredIndices[currPos]);
@@ -573,6 +764,7 @@ function prevRow() {
 
 function nextRow() {
     let currPos = filteredIndices.indexOf(currentRowIndex);
+
     if (currPos < filteredIndices.length - 1) {
         currPos++;
         loadRow(filteredIndices[currPos]);
@@ -581,6 +773,7 @@ function nextRow() {
 
 function sliderChanged(val) {
     let pos = parseInt(val, 10) - 1;
+
     if (pos >= 0 && pos < filteredIndices.length) {
         loadRow(filteredIndices[pos]);
     }
@@ -588,6 +781,7 @@ function sliderChanged(val) {
 
 function jumpToRow(val) {
     let pos = parseInt(val, 10) - 1;
+
     if (pos >= 0 && pos < filteredIndices.length) {
         loadRow(filteredIndices[pos]);
     } else {
@@ -597,9 +791,11 @@ function jumpToRow(val) {
 
 function loadRow(index) {
     if (index < 0 || index >= excelData.length) return;
+
     currentRowIndex = index;
 
     let filteredPos = filteredIndices.indexOf(currentRowIndex);
+
     if (filteredPos === -1) {
         filteredPos = 0;
     }
@@ -611,6 +807,7 @@ function loadRow(index) {
     const row = excelData[currentRowIndex];
     currentRowData = row;
 
+    // Përditëso grupin tarifor dhe konstantën aktuale.
     azhurnoVleratAktualeNeFiltra();
 
     const getVal = (idx) => Math.abs(parseFloat(row[originalHeaders[idx]]) || 0);
@@ -666,15 +863,19 @@ function loadRow(index) {
 
 function kerkoNjehsorin() {
     const query = document.getElementById('njehsoriInput').value.trim();
+
     if (!query) return;
+
     kerkoNgaBanner('njehsori', query);
 }
 
 function ndrroRrotullimin() {
     let u2 = parseFloat(document.getElementById('ang_u1_u2').value);
     let u3 = parseFloat(document.getElementById('ang_u1_u3').value);
+
     document.getElementById('ang_u1_u2').value = u3.toFixed(1);
     document.getElementById('ang_u1_u3').value = u2.toFixed(1);
+
     perditesoManualisht();
 }
 
@@ -732,6 +933,7 @@ function vizato() {
     ctx.lineTo(cx + radius, cy);
     ctx.moveTo(cx, cy - radius);
     ctx.lineTo(cx, cy + radius);
+
     ctx.strokeStyle = 'rgba(100, 116, 139, 0.48)';
     ctx.lineWidth = 1.25;
     ctx.stroke();
@@ -757,7 +959,8 @@ function vizato() {
         const labelR = radius + 14;
         const lx = cx + labelR * Math.cos(rad);
         const ly = cy - labelR * Math.sin(rad);
-                ctx.font = "9px 'Inter', sans-serif";
+
+        ctx.font = "9px 'Inter', sans-serif";
         ctx.fillStyle = '#94a3b8';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -812,19 +1015,34 @@ function vizato() {
 
         const arrowAngle = Math.atan2(y - cy, x - cx);
         const headLen = 9;
+
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x - headLen * Math.cos(arrowAngle - Math.PI / 6), y - headLen * Math.sin(arrowAngle - Math.PI / 6));
-        ctx.lineTo(x - headLen * Math.cos(arrowAngle + Math.PI / 6), y - headLen * Math.sin(arrowAngle + Math.PI / 6));
+        ctx.lineTo(
+            x - headLen * Math.cos(arrowAngle - Math.PI / 6),
+            y - headLen * Math.sin(arrowAngle - Math.PI / 6)
+        );
+        ctx.lineTo(
+            x - headLen * Math.cos(arrowAngle + Math.PI / 6),
+            y - headLen * Math.sin(arrowAngle + Math.PI / 6)
+        );
         ctx.closePath();
         ctx.fillStyle = color;
         ctx.fill();
 
         if (labelText) {
             const labelOffset = 18;
+
             // Zhvendosje e vogël anësore që etiketat U dhe I të mos mbivendosen
-            const tx = x + labelOffset * Math.cos(rad) + Math.sin(rad) * labelSideOffset;
-            const ty = y - labelOffset * Math.sin(rad) + Math.cos(rad) * labelSideOffset;
+            const tx =
+                x +
+                labelOffset * Math.cos(rad) +
+                Math.sin(rad) * labelSideOffset;
+
+            const ty =
+                y -
+                labelOffset * Math.sin(rad) +
+                Math.cos(rad) * labelSideOffset;
 
             ctx.font = "bold 11px 'Inter', sans-serif";
             ctx.textAlign = 'center';
@@ -839,13 +1057,16 @@ function vizato() {
 
             // Sfond pastel i tejdukshëm dhe kornizë shumë e lehtë
             ctx.beginPath();
+
             if (typeof ctx.roundRect === 'function') {
                 ctx.roundRect(boxX, boxY, boxWidth, boxHeight, cornerRadius);
             } else {
                 ctx.rect(boxX, boxY, boxWidth, boxHeight);
             }
+
             ctx.fillStyle = labelBgColor;
             ctx.fill();
+
             ctx.strokeStyle = labelBorderColor;
             ctx.lineWidth = 0.7;
             ctx.stroke();
@@ -863,15 +1084,54 @@ function vizato() {
     const currentLabelBg = 'rgba(254, 226, 226, 0.78)';
     const currentLabelBorder = 'rgba(220, 38, 38, 0.22)';
 
-    if (u1Val > 0) vizatoVektor(angU1, rU, '#2563eb', 2.2, `U1=${u1Val.toFixed(2)}V`, voltageLabelBg, voltageLabelBorder, -8);
-    if (u2Val > 0) vizatoVektor(angU2, rU, '#2563eb', 2.2, `U2=${u2Val.toFixed(2)}V`, voltageLabelBg, voltageLabelBorder, -8);
-    if (u3Val > 0) vizatoVektor(angU3, rU, '#2563eb', 2.2, `U3=${u3Val.toFixed(2)}V`, voltageLabelBg, voltageLabelBorder, -8);
+    if (u1Val > 0) {
+        vizatoVektor(
+            angU1, rU, '#2563eb', 2.2,
+            `U1=${u1Val.toFixed(2)}V`,
+            voltageLabelBg, voltageLabelBorder, -8
+        );
+    }
 
-    if (i1Val > 0) vizatoVektor(angI1, rI, '#dc2626', 2.2, `I1=${i1Val.toFixed(2)}A`, currentLabelBg, currentLabelBorder, 8);
-    if (i2Val > 0) vizatoVektor(angI2, rI, '#dc2626', 2.2, `I2=${i2Val.toFixed(2)}A`, currentLabelBg, currentLabelBorder, 8);
-    if (i3Val > 0) vizatoVektor(angI3, rI, '#dc2626', 2.2, `I3=${i3Val.toFixed(2)}A`, currentLabelBg, currentLabelBorder, 8);
+    if (u2Val > 0) {
+        vizatoVektor(
+            angU2, rU, '#2563eb', 2.2,
+            `U2=${u2Val.toFixed(2)}V`,
+            voltageLabelBg, voltageLabelBorder, -8
+        );
+    }
+
+    if (u3Val > 0) {
+        vizatoVektor(
+            angU3, rU, '#2563eb', 2.2,
+            `U3=${u3Val.toFixed(2)}V`,
+            voltageLabelBg, voltageLabelBorder, -8
+        );
+    }
+
+    if (i1Val > 0) {
+        vizatoVektor(
+            angI1, rI, '#dc2626', 2.2,
+            `I1=${i1Val.toFixed(2)}A`,
+            currentLabelBg, currentLabelBorder, 8
+        );
+    }
+
+    if (i2Val > 0) {
+        vizatoVektor(
+            angI2, rI, '#dc2626', 2.2,
+            `I2=${i2Val.toFixed(2)}A`,
+            currentLabelBg, currentLabelBorder, 8
+        );
+    }
+
+    if (i3Val > 0) {
+        vizatoVektor(
+            angI3, rI, '#dc2626', 2.2,
+            `I3=${i3Val.toFixed(2)}A`,
+            currentLabelBg, currentLabelBorder, 8
+        );
+    }
 }
-
 function kalkuloFuqine() {
     const u1 = Math.abs(parseFloat(document.getElementById('u1').value) || 0);
     const u2 = Math.abs(parseFloat(document.getElementById('u2').value) || 0);
@@ -938,8 +1198,17 @@ function diagnostikoRrjetin() {
     const addAlert = (type, title, msg) => {
         const div = document.createElement('div');
         div.className = `alert-box alert-${type}`;
+
         const icon = type === 'ok' ? '✓' : type === 'warn' ? '⚠' : '✖';
-        div.innerHTML = `<span class="icon">${icon}</span><div class="alert-content"><strong>${title}</strong><p>${msg}</p></div>`;
+
+        div.innerHTML = `
+            <span class="icon">${icon}</span>
+            <div class="alert-content">
+                <strong>${title}</strong>
+                <p>${msg}</p>
+            </div>
+        `;
+
         list.appendChild(div);
         pdfDiagnostics.push({ type, icon, title, msg });
     };
@@ -949,11 +1218,23 @@ function diagnostikoRrjetin() {
     const dallimiU = maxU - minU;
 
     if (dallimiU > 15.0) {
-        addAlert('error', 'HIGH VOLTAGE UNBALANCE', `Asimetri e lartë tensioni (dallimi: ${dallimiU.toFixed(2)}V).`);
+        addAlert(
+            'error',
+            'HIGH VOLTAGE UNBALANCE',
+            `Asimetri e lartë tensioni (dallimi: ${dallimiU.toFixed(2)}V).`
+        );
     } else if (dallimiU >= 5.0) {
-        addAlert('warn', 'VOLTAGE ASYMMETRY', `Dallim i lehtë tensioni (dallimi: ${dallimiU.toFixed(2)}V).`);
+        addAlert(
+            'warn',
+            'VOLTAGE ASYMMETRY',
+            `Dallim i lehtë tensioni (dallimi: ${dallimiU.toFixed(2)}V).`
+        );
     } else {
-        addAlert('ok', 'VOLTAGE SYMMETRY', `Tensionet e balancuara (dallimi: ${dallimiU.toFixed(2)}V).`);
+        addAlert(
+            'ok',
+            'VOLTAGE SYMMETRY',
+            `Tensionet e balancuara (dallimi: ${dallimiU.toFixed(2)}V).`
+        );
     }
 
     const fazat = [
@@ -964,18 +1245,40 @@ function diagnostikoRrjetin() {
 
     fazat.forEach(f => {
         if (f.i < 0.1) {
-            addAlert('warn', `NO CURRENT (${f.name})`, `Rryma shumë e vogël (${f.i.toFixed(2)}A) për matje të saktë këndi.`);
+            addAlert(
+                'warn',
+                `NO CURRENT (${f.name})`,
+                `Rryma shumë e vogël (${f.i.toFixed(2)}A) për matje të saktë këndi.`
+            );
         } else {
             if (Math.abs(f.phi) > 90) {
-                addAlert('error', `CT REVERSED (${f.name})`, `Këndi ${f.phi.toFixed(1)}° tregon se rryma po kthehet mbrapsht!`);
+                addAlert(
+                    'error',
+                    `CT REVERSED (${f.name})`,
+                    `Këndi ${f.phi.toFixed(1)}° tregon se rryma po kthehet mbrapsht!`
+                );
             }
+
             const pf = Math.cos(f.phi * Math.PI / 180);
+
             if (pf < 0.7) {
-                addAlert('error', `LOW POWER FACTOR (${f.name})`, `Faktori i fuqisë shumë i ulët: ${pf.toFixed(2)}`);
+                addAlert(
+                    'error',
+                    `LOW POWER FACTOR (${f.name})`,
+                    `Faktori i fuqisë shumë i ulët: ${pf.toFixed(2)}`
+                );
             } else if (pf < 0.9) {
-                addAlert('warn', `SUB-OPTIMAL PF (${f.name})`, `Faktori i fuqisë nën normalen: ${pf.toFixed(2)}`);
+                addAlert(
+                    'warn',
+                    `SUB-OPTIMAL PF (${f.name})`,
+                    `Faktori i fuqisë nën normalen: ${pf.toFixed(2)}`
+                );
             } else {
-                addAlert('ok', `COSΦ (${f.name})`, `Faktori i fuqisë normal: ${pf.toFixed(2)}`);
+                addAlert(
+                    'ok',
+                    `COSΦ (${f.name})`,
+                    `Faktori i fuqisë normal: ${pf.toFixed(2)}`
+                );
             }
         }
     });
@@ -986,11 +1289,23 @@ function diagnostikoRrjetin() {
 
     if (maxI > 0.1) {
         if (dallimiI > 5.0) {
-            addAlert('error', 'HEAVY CURRENT UNBALANCE', `Ngarkesë shumë e pabalancuar (dallimi: ${dallimiI.toFixed(2)}A).`);
+            addAlert(
+                'error',
+                'HEAVY CURRENT UNBALANCE',
+                `Ngarkesë shumë e pabalancuar (dallimi: ${dallimiI.toFixed(2)}A).`
+            );
         } else if (dallimiI >= 1.0) {
-            addAlert('warn', 'DISBALANCED CURRENT', `Dallimi mes fazave: ${dallimiI.toFixed(2)}A.`);
+            addAlert(
+                'warn',
+                'DISBALANCED CURRENT',
+                `Dallimi mes fazave: ${dallimiI.toFixed(2)}A.`
+            );
         } else {
-            addAlert('ok', 'CURRENT SYMMETRY', `Rrymat janë simetrike (dallimi: ${dallimiI.toFixed(2)}A).`);
+            addAlert(
+                'ok',
+                'CURRENT SYMMETRY',
+                `Rrymat janë simetrike (dallimi: ${dallimiI.toFixed(2)}A).`
+            );
         }
     }
 }
@@ -1024,25 +1339,32 @@ function shkarkoPDF() {
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
     doc.text('TË DHËNAT E NJEHSORIT DHE KONSUMATORIT:', 14, y);
+
     y += 6;
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
+
     doc.text(`Tipi: LG`, 14, y);
     doc.text(`Njehsori: ${serial}`, 55, y);
     doc.text(`Distrikti: ${dist}`, 120, y);
+
     y += 5;
+
     doc.text(`Konsumatori: ${kons}`, 14, y);
     doc.text(`Trafostacioni: ${ts}`, 120, y);
+
     y += 8;
 
     doc.setFillColor(241, 245, 249);
     doc.rect(14, y, 182, 7, 'F');
+
     doc.setFont('helvetica', 'bold');
     doc.text('Parametri', 20, y + 5);
     doc.text('Faza L1', 70, y + 5);
     doc.text('Faza L2', 115, y + 5);
     doc.text('Faza L3', 160, y + 5);
+
     y += 7;
 
     const u1 = document.getElementById('u1').value;
@@ -1058,22 +1380,26 @@ function shkarkoPDF() {
     const angI3 = document.getElementById('ang_i3').value;
 
     doc.setFont('helvetica', 'normal');
+
     doc.text('Tensioni [V]:', 20, y + 5);
     doc.text(u1, 70, y + 5);
     doc.text(u2, 115, y + 5);
     doc.text(u3, 160, y + 5);
+
     y += 6;
 
     doc.text('Rryma [A]:', 20, y + 5);
     doc.text(i1, 70, y + 5);
     doc.text(i2, 115, y + 5);
     doc.text(i3, 160, y + 5);
+
     y += 6;
 
     doc.text('Këndi ndaj U1 [°]:', 20, y + 5);
     doc.text(angI1, 70, y + 5);
     doc.text(angI2, 115, y + 5);
     doc.text(angI3, 160, y + 5);
+
     y += 10;
 
     if (canvas) {
@@ -1085,23 +1411,32 @@ function shkarkoPDF() {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.text('REZULTATI I DIAGNOSTIKIMIT TË RRJETIT:', 14, y);
+
     y += 6;
 
     doc.setFontSize(8.5);
+
     pdfDiagnostics.forEach(d => {
         if (y > 280) {
             doc.addPage();
             y = 20;
         }
-        if (d.type === 'error') doc.setTextColor(185, 28, 28);
-        else if (d.type === 'warn') doc.setTextColor(180, 83, 9);
-        else doc.setTextColor(21, 128, 61);
+
+        if (d.type === 'error') {
+            doc.setTextColor(185, 28, 28);
+        } else if (d.type === 'warn') {
+            doc.setTextColor(180, 83, 9);
+        } else {
+            doc.setTextColor(21, 128, 61);
+        }
 
         doc.setFont('helvetica', 'bold');
         doc.text(`${d.icon} ${d.title}:`, 16, y);
+
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(30, 41, 59);
         doc.text(d.msg, 65, y);
+
         y += 5;
     });
 
@@ -1116,13 +1451,20 @@ function eksportoExcelRaport() {
 
     const exportRows = excelData.map((row, idx) => {
         const copy = { ...row };
+
         copy['Statusi_Analizuar'] = (rowStatuses[idx] || 'OK').toUpperCase();
         copy['Diagnostikimi'] = rowDiagnostics[idx] || '';
+
         return copy;
     });
 
     const ws = XLSX.utils.json_to_sheet(exportRows);
     const wb = XLSX.utils.book_new();
+
     XLSX.utils.book_append_sheet(wb, ws, "Analiza_Matjeve");
-    XLSX.writeFile(wb, `Analiza_Matjeve_LG_${new Date().toISOString().slice(0, 10)}.xlsx`);
+
+    XLSX.writeFile(
+        wb,
+        `Analiza_Matjeve_LG_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
 }
